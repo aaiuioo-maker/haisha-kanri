@@ -1742,7 +1742,8 @@ function updateFinalView() {
     let anyDayHasGassho = false;
     let idCounter = 0; // 【修正】名前に記号が入っても壊れないよう、番号でIDを作る
 
-    const columnsStyle = `repeat(3, 1fr)`;
+    // 1日だけのときは横に6台、2日以上のときは横に3台
+    const columnsStyle = selectedKeys.length === 1 ? `repeat(6, 1fr)` : `repeat(3, 1fr)`;
 
     selectedKeys.forEach(key => {
         const data = h[key]; if(!data) return;
