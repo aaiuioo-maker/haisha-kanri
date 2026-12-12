@@ -210,6 +210,9 @@
 
         .member-row { display: flex; justify-content: space-between; align-items: center; border-bottom: 1px dashed #eee; padding: 3px 0; }
         .member-row:last-child { border-bottom: none; }
+        /* 6人以上の車は、5人ごとに次の列へ（横に広げる） */
+        .result-member-list.multi-col { display: grid; grid-template-rows: repeat(5, auto); grid-auto-flow: column; grid-auto-columns: 1fr; column-gap: 12px; }
+        .result-member-list.multi-col .member-row:nth-child(5n) { border-bottom: none; }
         .member-name-text { padding: 0 4px; color: #000; transition: background 0.2s; font-size: 0.8rem; line-height: 1.3; display: flex; align-items: center; }
 
         .hl-kakari { background: #ffb7c5; border-radius: 0; }
@@ -1759,7 +1762,8 @@ function updateFinalView() {
     let idCounter = 0; // 【修正】名前に記号が入っても壊れないよう、番号でIDを作る
 
     // 1日だけのときは横に6台、2日以上のときは横に3台
-    const columnsStyle = selectedKeys.length === 1 ? `repeat(6, 1fr)` : `repeat(3, 1fr)`;
+    const gridCols = selectedKeys.length === 1 ? 6 : 3;
+    const columnsStyle = `repeat(${gridCols}, 1fr)`;
 
     selectedKeys.forEach(key => {
         const data = h[key]; if(!data) return;
@@ -1777,7 +1781,11 @@ function updateFinalView() {
             dailyTotal += car.members.length; grandTotalAll += car.members.length;
             const groupClass = getCarGroupClass(carDisplayName);
 
-            daysHtml += `<div class="result-car ${groupClass}"><div class="result-car-header"><span class="result-car-name">${escapeHtml(carDisplayName)}${getCarBadgeHtml(carDisplayName)}</span><span class="result-car-count">${car.members.length}名</span></div><div class="result-member-list" style="padding: 4px 6px; background-color: #fff;">`;
+            // 6人以上は5人ごとに列を足し、そのぶん車の枠も横に広げる
+            const memCols = Math.ceil(car.members.length / 5);
+            const spanStyle = memCols > 1 ? ` style="grid-column: span ${Math.min(memCols, gridCols)};"` : '';
+            const listClass = memCols > 1 ? ' multi-col' : '';
+            daysHtml += `<div class="result-car ${groupClass}"${spanStyle}><div class="result-car-header"><span class="result-car-name">${escapeHtml(carDisplayName)}${getCarBadgeHtml(carDisplayName)}</span><span class="result-car-count">${car.members.length}名</span></div><div class="result-member-list${listClass}" style="padding: 4px 6px; background-color: #fff;">`;
 
             car.members.forEach(m => {
                 const f = formatName(m); const uniqueId = `mem_${idCounter++}`;
