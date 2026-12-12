@@ -209,7 +209,7 @@
         /* 6人以上の車は、5人ごとに次の列へ（横に広げる） */
         .result-member-list.multi-col { display: grid; grid-template-rows: repeat(5, auto); grid-auto-flow: column; grid-auto-columns: 1fr; column-gap: 12px; }
         .result-member-list.multi-col .member-row:nth-child(5n) { border-bottom: none; }
-        .member-name-text { padding: 0 4px; color: #000; transition: background 0.2s; font-size: 0.8rem; line-height: 1.3; display: flex; align-items: center; }
+        .member-name-text { padding: 0 4px; color: #000; transition: background 0.2s; font-size: 0.8rem; line-height: 1.3; display: flex; align-items: center; white-space: nowrap; }
 
         .hl-kakari { background: #ffb7c5; border-radius: 0; }
         .member-checks { font-size: 0.7rem; display: flex; gap: 4px; flex-shrink: 0; }
