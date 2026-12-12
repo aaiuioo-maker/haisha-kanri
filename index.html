@@ -189,19 +189,15 @@
         .gassho-day-toggle { display: flex; align-items: center; gap: 4px; font-size: 0.75rem; color: #2e7d32; background: #e8f5e9; border: 1px solid #a5d6a7; border-radius: 6px; padding: 3px 8px; margin: -6px 0 8px; cursor: pointer; font-weight: bold; justify-content: center; }
         .gassho-day-toggle input { transform: scale(0.9); margin: 0 2px 0 0; cursor: pointer; }
         /* 12月23日だけのクリスマス仕様 */
-        .day-container.xmas-day { border: 3px solid #1b5e20; background: #f6faf6; border-radius: 14px; }
-        .xmas-day .result-title { background: #1b5e20; color: #ffd54f; font-size: 1rem; padding: 6px 4px; border-radius: 8px; letter-spacing: 1px; }
-        .xmas-day .result-title span { color: #ffd54f !important; }
-        .xmas-deco { text-align: center; margin: -4px auto 10px; padding: 3px 0; font-family: Georgia, 'Times New Roman', serif; font-style: italic; font-weight: bold; font-size: 1.05rem; color: #b71c1c; border-top: 2px solid #d4af37; border-bottom: 2px solid #d4af37; width: 70%; letter-spacing: 1px; }
-        .xmas-day .result-car { border: 2px solid #b71c1c !important; }
-        .xmas-day .result-car:nth-child(even) { border-color: #1b5e20 !important; }
-        .xmas-day .result-car-header { background: #b71c1c !important; border-bottom: none !important; }
-        .xmas-day .result-car:nth-child(even) .result-car-header { background: #1b5e20 !important; }
-        .xmas-day .result-car-header, .xmas-day .result-car-header span { color: #fff !important; }
-        .xmas-day .driver-group-text { background: rgba(255,255,255,0.2) !important; border-color: rgba(255,255,255,0.5) !important; }
-        .xmas-day .result-total { color: #1b5e20; border-top: 2px solid #d4af37; }
-        .xmas-greeting { display: inline-block; margin-top: 8px; padding: 3px 14px; border-radius: 999px; background: #1b5e20; color: #ffd54f; font-family: Georgia, 'Times New Roman', serif; font-style: italic; font-weight: bold; font-size: 0.95rem; letter-spacing: 1px; }
-        #finalViewTitle.xmas-title { border-bottom: 2px solid #d4af37 !important; }
+        .day-container.xmas-day { border: 3px solid #c62828; background: #fffaf3; }
+        .xmas-day .result-title { background: #c62828; color: #fff; }
+        .xmas-day .result-title span { color: #fff !important; }
+        .xmas-deco { text-align: center; font-size: 1rem; letter-spacing: 4px; margin: -4px 0 8px; line-height: 1.3; }
+        .xmas-day .result-car { border-color: #2e7d32 !important; }
+        .xmas-day .result-car-header { background: #e8f5e9 !important; border-bottom-color: #2e7d32 !important; }
+        .xmas-day .result-total { color: #c62828; }
+        .xmas-greeting { display: block; margin-top: 6px; font-size: 0.9rem; font-weight: bold; color: #c62828; letter-spacing: 1px; }
+        #finalViewTitle.xmas-title { border-bottom-color: #2e7d32 !important; }
         .result-grid { display: grid; gap: 8px; flex-grow: 1; align-content: start; }
 
         .result-car { border: 1.5px solid #000 !important; border-radius: 8px; background: #fff !important; position: relative; overflow: hidden; padding: 0; }
@@ -1752,9 +1748,9 @@ function updateFinalView() {
     selectedKeys.sort((a, b) => a.split('_')[0].localeCompare(b.split('_')[0]));
     const isXmasDate = (d) => /-12-23$/.test(d || "");
     const anyXmas = selectedKeys.some(k => h[k] && isXmasDate(h[k].date));
-    const headerTitle = anyXmas ? "⛄ 山科支部 配車表 ⛄" : "山科支部 配車表"; const totalMemo = localStorage.getItem('carpool_total_memo') || '';
+    const headerTitle = anyXmas ? "🎄 山科支部 配車表 🎄" : "山科支部 配車表"; const totalMemo = localStorage.getItem('carpool_total_memo') || '';
 
-    let headerHtml = `<div id="finalViewHeader" style="width: 100%; display: grid; grid-template-columns: 1fr auto 1fr; align-items: start; margin-bottom: 15px; gap: 10px; box-sizing: border-box;"><div style="width: 100%; min-width: 0;"><textarea id="totalMemoTextArea" class="memo-textarea" placeholder="備考欄" oninput="saveTotalMemo(this.value)">${escapeHtml(totalMemo)}</textarea><div id="totalMemoDisplay" class="memo-text-display">${escapeHtml(totalMemo)}</div></div><div style="text-align: center; padding-top: 5px; min-width: 0; overflow: hidden;"><h2 id="finalViewTitle"${anyXmas ? ' class="xmas-title"' : ''} style="margin: 0; font-size: 1.5rem; color: #000; border-bottom: 2px dashed #7fbfff; padding: 0 15px 5px; white-space: nowrap; overflow: hidden;">${headerTitle}</h2>${anyXmas ? '<span class="xmas-greeting">❄ Merry Christmas ❄</span>' : ''}</div><div style="display: flex; flex-direction: column; gap: 5px; font-size: 0.75rem; color: #000; align-items: flex-end; min-width: 0;"><span>係り → <span class="hl-kakari" style="display: inline-block; width: 3em; height: 1em; vertical-align: middle;"></span></span><span>お皿洗い → <span class="text-icon-sara" style="margin-left: 0;"></span></span><span>お誕生日 → ${cakeIconSvg}</span><!--GASSHO_LEGEND--></div></div>`;
+    let headerHtml = `<div id="finalViewHeader" style="width: 100%; display: grid; grid-template-columns: 1fr auto 1fr; align-items: start; margin-bottom: 15px; gap: 10px; box-sizing: border-box;"><div style="width: 100%; min-width: 0;"><textarea id="totalMemoTextArea" class="memo-textarea" placeholder="備考欄" oninput="saveTotalMemo(this.value)">${escapeHtml(totalMemo)}</textarea><div id="totalMemoDisplay" class="memo-text-display">${escapeHtml(totalMemo)}</div></div><div style="text-align: center; padding-top: 5px; min-width: 0; overflow: hidden;"><h2 id="finalViewTitle"${anyXmas ? ' class="xmas-title"' : ''} style="margin: 0; font-size: 1.5rem; color: #000; border-bottom: 2px dashed #7fbfff; padding: 0 15px 5px; white-space: nowrap; overflow: hidden;">${headerTitle}</h2>${anyXmas ? '<span class="xmas-greeting">🎅 メリークリスマス 🎁</span>' : ''}</div><div style="display: flex; flex-direction: column; gap: 5px; font-size: 0.75rem; color: #000; align-items: flex-end; min-width: 0;"><span>係り → <span class="hl-kakari" style="display: inline-block; width: 3em; height: 1em; vertical-align: middle;"></span></span><span>お皿洗い → <span class="text-icon-sara" style="margin-left: 0;"></span></span><span>お誕生日 → ${cakeIconSvg}</span><!--GASSHO_LEGEND--></div></div>`;
 
     let grandTotalAll = 0; let daysHtml = '<div class="days-row">'; let memberAttendanceCountYamashina = {}; let memberAttendanceCountTashibu = {};
     const tashibuNames = new Set((masterGroups["他支部"] || []).map(m => formatName(m).name));
@@ -1773,8 +1769,8 @@ function updateFinalView() {
         const formattedTitleDate = formatJapaneseDate(data.date); let dailyTotal = 0;
         const gasshoToggle = `<label class="gassho-day-toggle"><input type="checkbox" ${dayHasGassho ? 'checked' : ''} onchange="toggleDayGassho(${keyArg}, this.checked)"> 🎵 この日は合唱あり</label>`;
         const xmasDay = isXmasDate(data.date);
-        const xmasDeco = xmasDay ? '<div class="xmas-deco">🎄 Merry Christmas 🎁</div>' : '';
-        daysHtml += `<div class="day-container${xmasDay ? ' xmas-day' : ''}"><div class="result-title">${xmasDay ? '🔔 ' : ''}${escapeHtml(data.event)} ${formattedTitleDate}${xmasDay ? ' 🔔' : ''}</div>${xmasDeco}${gasshoToggle}<div class="result-grid" style="grid-template-columns: ${columnsStyle};">`;
+        const xmasDeco = xmasDay ? '<div class="xmas-deco">❄️🎄⭐🎁🔔🎁⭐🎄❄️</div>' : '';
+        daysHtml += `<div class="day-container${xmasDay ? ' xmas-day' : ''}"><div class="result-title">${escapeHtml(data.event)} ${formattedTitleDate}</div>${xmasDeco}${gasshoToggle}<div class="result-grid" style="grid-template-columns: ${columnsStyle};">`;
 
         data.activeCars.forEach(car => {
             let carDisplayName = legacyDrivers.includes(car.name) ? car.name + "車" : car.name;
