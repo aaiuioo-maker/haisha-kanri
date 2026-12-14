@@ -382,15 +382,6 @@
         .cal-add-form button { flex: none; padding: 0 14px; height: 36px; background: var(--accent-pink); color: white; border-radius: 8px; font-size: 0.85rem; }
     /* キャラクターの下の「Claude Code」「GitHub」の文字を太く */
 .cc-label, .gh-label, .op-c > span { font-weight: 700 !important; }
-/* 夜にキャラクターを起こすボタン（自己紹介の画面・小さな起こす画面） */
-#ccIntro .ccx-wake { background: #d97757; color: #fff; border: none; }
-#ccIntro .ccx-wake[hidden], #ccWakePop[hidden] { display: none !important; }
-#ccWakePop { position: fixed; inset: 0; z-index: 99999; background: rgba(0,0,0,.7); display: flex; align-items: center; justify-content: center; padding: 20px; }
-#ccWakePop .ccw-box { background: #0b1120; border: 3px double #f8f8f8; border-radius: 6px; padding: 16px; max-width: 300px; color: #f8f8f8; font: 700 14px/1.7 -apple-system, 'Hiragino Sans', sans-serif; text-align: center; }
-#ccWakePop .ccw-btns { display: flex; gap: 8px; margin-top: 12px; }
-#ccWakePop button { flex: 1; padding: 10px; border-radius: 10px; border: none; font: inherit; cursor: pointer; }
-#ccWakePop .ccw-wake { background: #d97757; color: #fff; }
-#ccWakePop .ccw-close { background: #f8f8f8; color: #0b1120; }
 /* 「動画を見る」ボタンと動画の画面 */
 #ccIntro .ccx-actions { flex-wrap: wrap; }
 #ccIntro .ccx-movie { background: #2a3d6b; color: #fff; border: none; }
@@ -480,7 +471,6 @@
     <div class="ccx-actions">
       <a class="ccx-btn ccx-link" href="#" target="_blank" rel="noopener">公式ページを見る</a>
       <button type="button" class="ccx-btn ccx-movie">動画を見る</button>
-      <button type="button" class="ccx-btn ccx-wake" hidden>おこす</button>
       <button type="button" class="ccx-btn ccx-close">とじる</button>
     </div>
   </div>
@@ -864,6 +854,9 @@ function saveHistory(h) {
 }
 
 const cakeIconSvg = `<svg viewBox="0 0 64 64" width="1.4em" height="1.4em" style="vertical-align: middle; margin-left: 2px;"><ellipse cx="32" cy="56" rx="26" ry="6" fill="#f5f5f5" stroke="#111" stroke-width="2.5"/><path d="M 16 54 L 16 34 Q 32 38 48 34 L 48 54 Z" fill="#ffb7c5" stroke="#111" stroke-width="2.5" stroke-linejoin="round"/><path d="M 16 34 Q 32 30 48 34" fill="none" stroke="#111" stroke-width="2.5"/><path d="M 14 34 C 14 24 22 24 22 34 C 22 26 30 26 30 34 C 30 26 38 26 38 34 C 38 26 46 26 46 34 C 46 24 50 24 50 34 C 50 42 14 42 14 34 Z" fill="#fff" stroke="#111" stroke-width="2.5" stroke-linejoin="round"/><path d="M 32 26 C 26 26 28 14 32 12 C 36 14 38 26 32 26 Z" fill="#ff5252" stroke="#111" stroke-width="2.5" stroke-linejoin="round"/><rect x="20" y="12" width="4" height="14" fill="#81d4fa" stroke="#111" stroke-width="2"/><path d="M 22 2 Q 25 6 22 12 Q 19 6 22 2" fill="#ffeb3b" stroke="#111" stroke-width="1.5"/><rect x="40" y="12" width="4" height="14" fill="#81d4fa" stroke="#111" stroke-width="2"/><path d="M 42 2 Q 45 6 42 12 Q 39 6 42 2" fill="#ffeb3b" stroke="#111" stroke-width="1.5"/></svg>`;
+
+// 玉入れアイコン（赤と白の玉）
+const tamaIconSvg = `<svg viewBox="0 0 64 64" width="1.4em" height="1.4em" style="vertical-align: middle; margin-left: 2px;"><circle cx="22" cy="38" r="15" fill="#e53935" stroke="#111" stroke-width="2.5"/><circle cx="43" cy="26" r="15" fill="#fff" stroke="#111" stroke-width="2.5"/><path d="M 14 32 Q 18 28 22 30" stroke="#ffcdd2" stroke-width="3" fill="none" stroke-linecap="round"/></svg>`;
 
 // 合唱アイコン（連桁付き音符・緑色）
 const gasshoIconSvg = `<svg viewBox="0 0 64 64" width="1.4em" height="1.4em" style="vertical-align: middle; margin-left: 2px;"><path d="M 20 50 L 20 12 L 46 8 L 46 46" stroke="#2e7d32" stroke-width="3.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/><path d="M 20 12 L 46 8 L 46 18 L 20 22 Z" fill="#2e7d32"/><ellipse cx="15" cy="50" rx="9" ry="6.5" fill="#43a047" stroke="#2e7d32" stroke-width="2.5" transform="rotate(-18 15 50)"/><ellipse cx="41" cy="46" rx="9" ry="6.5" fill="#43a047" stroke="#2e7d32" stroke-width="2.5" transform="rotate(-18 41 46)"/></svg>`;
@@ -1728,16 +1721,18 @@ function toggleHighlight(key, rawMemberName, id, type, isChecked) {
     const h = loadHistory();
     if (h[key]) {
         if (!h[key].memberRoles) h[key].memberRoles = {};
-        if (!h[key].memberRoles[rawMemberName]) h[key].memberRoles[rawMemberName] = { kakari: false, sara: false, tan: false, gassho: false };
+        if (!h[key].memberRoles[rawMemberName]) h[key].memberRoles[rawMemberName] = { kakari: false, sara: false, tan: false, gassho: false, tama: false };
         h[key].memberRoles[rawMemberName][type] = isChecked;
         saveHistory(h);
     }
     const r = (h[key] && h[key].memberRoles && h[key].memberRoles[rawMemberName]) || {};
-    const nameSpan = document.getElementById('name_' + id); const cakeSpan = document.getElementById('cake_' + id); const saraSpan = document.getElementById('sara_' + id); const gasshoSpan = document.getElementById('gassho_' + id);
+    const nameSpan = document.getElementById('name_' + id); const cakeSpan = document.getElementById('cake_' + id); const saraSpan = document.getElementById('sara_' + id); const gasshoSpan = document.getElementById('gassho_' + id); const tamaSpan = document.getElementById('tama_' + id);
     if (nameSpan) nameSpan.classList.toggle('hl-kakari', !!r.kakari);
     if (cakeSpan) cakeSpan.innerHTML = r.tan ? cakeIconSvg : "";
     if (saraSpan) saraSpan.innerHTML = r.sara ? '<span class="text-icon-sara"></span>' : "";
     if (gasshoSpan) gasshoSpan.innerHTML = r.gassho ? gasshoIconSvg : "";
+    if (tamaSpan) tamaSpan.innerHTML = r.tama ? tamaIconSvg : "";
+    if (type === 'gassho') updateFinalView(); // 合唱の説明（右上）を出す・消すため
 }
 
 function updateFinalView() {
@@ -1748,9 +1743,10 @@ function updateFinalView() {
     selectedKeys.sort((a, b) => a.split('_')[0].localeCompare(b.split('_')[0]));
     const isXmasDate = (d) => /-12-23$/.test(d || "");
     const anyXmas = selectedKeys.some(k => h[k] && isXmasDate(h[k].date));
+    const anyNormal = selectedKeys.some(k => h[k] && !isXmasDate(h[k].date)); // 12月23日でない日があるか
     const headerTitle = anyXmas ? "🎄 山科支部 配車表 🎄" : "山科支部 配車表"; const totalMemo = localStorage.getItem('carpool_total_memo') || '';
 
-    let headerHtml = `<div id="finalViewHeader" style="width: 100%; display: grid; grid-template-columns: 1fr auto 1fr; align-items: start; margin-bottom: ${anyXmas ? 0 : 15}px; gap: 10px; box-sizing: border-box;"><div style="width: 100%; min-width: 0;"><textarea id="totalMemoTextArea" class="memo-textarea" placeholder="備考欄" oninput="saveTotalMemo(this.value)">${escapeHtml(totalMemo)}</textarea><div id="totalMemoDisplay" class="memo-text-display">${escapeHtml(totalMemo)}</div></div><div style="text-align: center; padding-top: 5px; min-width: 0; overflow: hidden;"><h2 id="finalViewTitle"${anyXmas ? ' class="xmas-title"' : ''} style="margin: 0; font-size: 1.5rem; color: #000; border-bottom: 2px dashed #7fbfff; padding: 0 15px 5px; white-space: nowrap; overflow: hidden;">${headerTitle}</h2></div><div style="display: flex; flex-direction: column; gap: 5px; font-size: 0.75rem; color: #000; align-items: flex-end; min-width: 0;"><span>係り → <span class="hl-kakari" style="display: inline-block; width: 3em; height: 1em; vertical-align: middle;"></span></span><span>お皿洗い → <span class="text-icon-sara" style="margin-left: 0;"></span></span><span>お誕生日 → ${cakeIconSvg}</span><!--GASSHO_LEGEND--></div></div>`;
+    let headerHtml = `<div id="finalViewHeader" style="width: 100%; display: grid; grid-template-columns: 1fr auto 1fr; align-items: start; margin-bottom: ${anyXmas ? 0 : 15}px; gap: 10px; box-sizing: border-box;"><div style="width: 100%; min-width: 0;"><textarea id="totalMemoTextArea" class="memo-textarea" placeholder="備考欄" oninput="saveTotalMemo(this.value)">${escapeHtml(totalMemo)}</textarea><div id="totalMemoDisplay" class="memo-text-display">${escapeHtml(totalMemo)}</div></div><div style="text-align: center; padding-top: 5px; min-width: 0; overflow: hidden;"><h2 id="finalViewTitle"${anyXmas ? ' class="xmas-title"' : ''} style="margin: 0; font-size: 1.5rem; color: #000; border-bottom: 2px dashed #7fbfff; padding: 0 15px 5px; white-space: nowrap; overflow: hidden;">${headerTitle}</h2></div><div style="display: flex; flex-direction: column; gap: 5px; font-size: 0.75rem; color: #000; align-items: flex-end; min-width: 0;"><span>係り → <span class="hl-kakari" style="display: inline-block; width: 3em; height: 1em; vertical-align: middle;"></span></span>${anyNormal ? `<span>お皿洗い → <span class="text-icon-sara" style="margin-left: 0;"></span></span><span>お誕生日 → ${cakeIconSvg}</span>` : ''}${anyXmas ? `<span>玉入れ → ${tamaIconSvg}</span>` : ''}<!--GASSHO_LEGEND--></div></div>`;
 
     let grandTotalAll = 0; let daysHtml = '<div class="days-row">'; let memberAttendanceCountYamashina = {}; let memberAttendanceCountTashibu = {};
     const tashibuNames = new Set((masterGroups["他支部"] || []).map(m => formatName(m).name));
@@ -1764,11 +1760,10 @@ function updateFinalView() {
     selectedKeys.forEach(key => {
         const data = h[key]; if(!data) return;
         const keyArg = jsArg(key);
-        const dayHasGassho = !!data.hasGassho;
-        if (dayHasGassho) anyDayHasGassho = true;
+        const xmasDay = isXmasDate(data.date); // 12月23日は皿洗い・誕生日・合唱なしで、玉入れ
+        const dayHasGassho = !xmasDay && !!data.hasGassho;
         const formattedTitleDate = formatJapaneseDate(data.date); let dailyTotal = 0;
-        const gasshoToggle = `<label class="gassho-day-toggle"><input type="checkbox" ${dayHasGassho ? 'checked' : ''} onchange="toggleDayGassho(${keyArg}, this.checked)"> 🎵 この日は合唱あり</label>`;
-        const xmasDay = isXmasDate(data.date);
+        const gasshoToggle = xmasDay ? '' : `<label class="gassho-day-toggle"><input type="checkbox" ${dayHasGassho ? 'checked' : ''} onchange="toggleDayGassho(${keyArg}, this.checked)"> 🎵 この日は合唱あり</label>`;
         const xmasDeco = xmasDay ? '<div class="xmas-deco">❄️🎄⭐🎁🔔🎁⭐🎄❄️</div>' : '';
         daysHtml += `<div class="day-container${xmasDay ? ' xmas-day' : ''}"><div class="result-title">${escapeHtml(data.event)} ${formattedTitleDate}</div>${xmasDeco}${gasshoToggle}<div class="result-grid" style="grid-template-columns: ${columnsStyle};">`;
 
@@ -1788,11 +1783,16 @@ function updateFinalView() {
                 const mArg = jsArg(m); const idArg = `'${uniqueId}'`;
                 if (!tashibuNames.has(f.name)) { memberAttendanceCountYamashina[m] = (memberAttendanceCountYamashina[m] || 0) + 1; } else { memberAttendanceCountTashibu[m] = (memberAttendanceCountTashibu[m] || 0) + 1; }
                 const r = (data.memberRoles && data.memberRoles[m]) || {};
-                const isKakari = !!r.kakari, isSara = !!r.sara, isTan = !!r.tan, isGassho = !!r.gassho;
+                const isKakari = !!r.kakari, isSara = !xmasDay && !!r.sara, isTan = !xmasDay && !!r.tan, isGassho = !!r.gassho, isTama = xmasDay && !!r.tama;
                 let hlClass = isKakari ? "hl-kakari" : ""; let cakeHtml = isTan ? cakeIconSvg : ""; let saraHtml = isSara ? '<span class="text-icon-sara"></span>' : "";
                 let gasshoHtml = (dayHasGassho && isGassho) ? gasshoIconSvg : "";
+                if (dayHasGassho && isGassho) anyDayHasGassho = true; // 合唱のチェックがついた人がいるときだけ、右上に説明を出す
+                let tamaHtml = isTama ? tamaIconSvg : "";
+                const roleChecks = xmasDay
+                    ? `<label><input type="checkbox" ${isTama ? 'checked' : ''} onchange="toggleHighlight(${keyArg}, ${mArg}, ${idArg}, 'tama', this.checked)">玉</label>`
+                    : `<label><input type="checkbox" ${isSara ? 'checked' : ''} onchange="toggleHighlight(${keyArg}, ${mArg}, ${idArg}, 'sara', this.checked)">皿</label><label><input type="checkbox" ${isTan ? 'checked' : ''} onchange="toggleHighlight(${keyArg}, ${mArg}, ${idArg}, 'tan', this.checked)">誕</label>`;
                 let gasshoCheckbox = dayHasGassho ? `<label><input type="checkbox" ${isGassho ? 'checked' : ''} onchange="toggleHighlight(${keyArg}, ${mArg}, ${idArg}, 'gassho', this.checked)">合</label>` : "";
-                daysHtml += `<div class="member-row"><div style="display: flex; align-items: center; line-height: 1; flex-grow: 1; justify-content: space-between; margin-right: 8px;"><div style="display: flex; align-items: center;"><span id="name_${uniqueId}" class="member-name-text ${hlClass}">${escapeHtml(f.name)}</span><span id="cake_${uniqueId}" style="display: flex; align-items: center;">${cakeHtml}</span><span id="gassho_${uniqueId}" style="display: flex; align-items: center;">${gasshoHtml}</span></div><span id="sara_${uniqueId}">${saraHtml}</span></div><span class="member-checks"><label><input type="checkbox" ${isKakari ? 'checked' : ''} onchange="toggleHighlight(${keyArg}, ${mArg}, ${idArg}, 'kakari', this.checked)">係</label><label><input type="checkbox" ${isSara ? 'checked' : ''} onchange="toggleHighlight(${keyArg}, ${mArg}, ${idArg}, 'sara', this.checked)">皿</label><label><input type="checkbox" ${isTan ? 'checked' : ''} onchange="toggleHighlight(${keyArg}, ${mArg}, ${idArg}, 'tan', this.checked)">誕</label>${gasshoCheckbox}</span></div>`;
+                daysHtml += `<div class="member-row"><div style="display: flex; align-items: center; line-height: 1; flex-grow: 1; justify-content: space-between; margin-right: 8px;"><div style="display: flex; align-items: center;"><span id="name_${uniqueId}" class="member-name-text ${hlClass}">${escapeHtml(f.name)}</span><span id="cake_${uniqueId}" style="display: flex; align-items: center;">${cakeHtml}</span><span id="gassho_${uniqueId}" style="display: flex; align-items: center;">${gasshoHtml}</span><span id="tama_${uniqueId}" style="display: flex; align-items: center;">${tamaHtml}</span></div><span id="sara_${uniqueId}">${saraHtml}</span></div><span class="member-checks"><label><input type="checkbox" ${isKakari ? 'checked' : ''} onchange="toggleHighlight(${keyArg}, ${mArg}, ${idArg}, 'kakari', this.checked)">係</label>${roleChecks}${gasshoCheckbox}</span></div>`;
             });
             daysHtml += `</div></div>`;
         });
@@ -3567,18 +3567,8 @@ window.CC_EXTRA = [...BLOCKS, ...MOBS, ...MC2, ...MC3, ...MC4, ...MC5];
     for (const [f, len] of SEQ) { if (t < len) return f; t -= len; }
     return SEQ[0][0];
   }
-  // 夜の0時〜朝7時は「おやすみ」：目をとじて、すうすう息をして、Zが浮かぶ（0.48秒ごとに8コマ）
-  const SLEEP0 = svgOf.length, rect = (x, y, w, h, c) => '<rect x="' + x + '" y="' + y + '" width="' + w + '" height="' + h + '" fill="' + c + '"/>';
-  const zee = (x, y) => rect(x, y, 3, 1, '#8fa3d6') + rect(x + 1, y + 1, 1, 1, '#8fa3d6') + rect(x, y + 2, 3, 1, '#8fa3d6');
-  for (let i = 0; i < 8; i++) {
-    const s = i % 2, k = i % 4, o = COLOR.O;
-    // 寝ているときは右に5マスずらして、体を下の「Claude Code」の文字の真ん中にそろえる（絵の幅34マスの真ん中＝17）
-    svgOf.push('<g transform="translate(5,0)">' + rect(4, s, 16, 12 - s, o) + rect(0, s + 4, 4, 4, o) + rect(20, s + 4, 4, 4, o) +
-      [4, 8, 14, 18].map(x => rect(x, 12, 2, 4, o)).join('') +
-      rect(6, s * 2 + 3, 2, 1, COLOR.K) + rect(16, s * 2 + 3, 2, 1, COLOR.K) +
-      zee(22, -1 - k) + (k >= 2 ? zee(26, -6 - (k - 2)) : '') + '</g>');
-  }
-  // 朝7時〜夜0時は、最初にパソコンを1回打ったあとは、マイクラふうの 01〜120 の動きからずっとランダムに出す。動き（見本ページの番号）からランダムに1つを1回だけ入れる
+  const rect = (x, y, w, h, c) => '<rect x="' + x + '" y="' + y + '" width="' + w + '" height="' + h + '" fill="' + c + '"/>';
+  // 最初にパソコンを1回打ったあとは、マイクラふうの 01〜120 の動きからずっとランダムに出す。動き（見本ページの番号）からランダムに1つを1回だけ入れる
   const TYPE_MS = total * 1000 / 30, EVERY = 1;
   let mv = null, typeOff = 0, nextAt = TYPE_MS * EVERY, done = 0, last = -1;
   const RUN = Infinity;   // 最初にパソコンを1回打ったあとは、ずっとランダムな動きを続ける
@@ -3615,12 +3605,10 @@ window.CC_EXTRA = [...BLOCKS, ...MOBS, ...MC2, ...MC3, ...MC4, ...MC5];
   }
   function draw(now) {
     const base = Math.floor(now / (1000 / 30));
-    const hour = new Date().getHours();
-    const extra = (hour >= 7 || window.CC_AWAKE) && window.CC_EXTRA ? extraFrame(now) : null;   // ときどき入る動き
-    const night = new Date().getHours() < 7 && !window.CC_AWAKE;
+    const extra = window.CC_EXTRA ? extraFrame(now) : null;   // ときどき入る動き
     svgs.filter(s => s.isConnected).forEach(s => {
       if (extra) { if (shown.get(s) !== extra) { s.innerHTML = extra; shown.set(s, extra); } return; }
-      const id = night ? SLEEP0 + Math.floor(now / 480) % 8 : frameAt(base - typeOff + (+s.dataset.skip || 0));
+      const id = frameAt(base - typeOff + (+s.dataset.skip || 0));
       if (shown.get(s) !== id) { s.innerHTML = svgOf[id]; shown.set(s, id); }
     });
     requestAnimationFrame(draw);
@@ -3745,37 +3733,6 @@ window.addEventListener('DOMContentLoaded', () => {
 })();
 </script>
 
-<script>
-// =============================================================
-// 夜（0時〜朝7時）にオレンジのキャラクターをタップすると、自己紹介の画面に「おこす」ボタンが出る。
-//   押すと、アプリを閉じるまで起きて、ランダムな動きをする（閉じて開き直すと、また寝る）
-// =============================================================
-(function ccWake() {
-  window.CC_AWAKE = false;
-  const sleeping = () => new Date().getHours() < 7 && !window.CC_AWAKE;
-  const intro = document.getElementById('ccIntro');
-  if (intro) {
-    const box = intro.querySelector('.ccx-box'), btn = intro.querySelector('.ccx-wake');
-    if (!box || !btn) return;
-    const sync = () => { btn.hidden = !(intro.classList.contains('show') && box.dataset.who === 'cc' && sleeping()); };
-    new MutationObserver(sync).observe(intro, { attributes: true, subtree: true, attributeFilter: ['class', 'data-who'] });
-    btn.addEventListener('click', () => { window.CC_AWAKE = true; btn.hidden = true; intro.querySelector('.ccx-close').click(); });
-    return;
-  }
-  // 自己紹介の画面がないアプリ：寝ているときにタップすると、小さな「おこす」画面を出す
-  const a = document.querySelector('.cc-mascot');
-  if (!a) return;
-  const pop = document.createElement('div');
-  pop.id = 'ccWakePop'; pop.hidden = true;
-  pop.innerHTML = '<div class="ccw-box"><p>オレンジのキャラクターは、いま ねています… zzz</p>' +
-    '<div class="ccw-btns"><button type="button" class="ccw-wake">おこす</button><button type="button" class="ccw-close">とじる</button></div></div>';
-  document.body.appendChild(pop);
-  a.addEventListener('click', e => { if (!sleeping()) return; e.preventDefault(); pop.hidden = false; });
-  pop.querySelector('.ccw-wake').addEventListener('click', () => { window.CC_AWAKE = true; pop.hidden = true; });
-  pop.querySelector('.ccw-close').addEventListener('click', () => { pop.hidden = true; });
-  pop.addEventListener('click', e => { if (e.target === pop) pop.hidden = true; });
-})();
-</script>
 <script>
 // =============================================================
 // 自己紹介の画面（オレンジのキャラクター）の「動画を見る」ボタン：2つの動画からランダムに1つを流す
