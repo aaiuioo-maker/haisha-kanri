@@ -1753,8 +1753,8 @@ function updateFinalView() {
     let anyDayHasGassho = false;
     let idCounter = 0; // 【修正】名前に記号が入っても壊れないよう、番号でIDを作る
 
-    // 1日だけのときは横に6台、2日以上のときは横に3台
-    const gridCols = selectedKeys.length === 1 ? 6 : 3;
+    // 1日だけのときは横に6台（12月23日だけは5台）、2日以上のときは横に3台
+    const gridCols = selectedKeys.length === 1 ? (h[selectedKeys[0]] && isXmasDate(h[selectedKeys[0]].date) ? 5 : 6) : 3;
     const columnsStyle = `repeat(${gridCols}, 1fr)`;
 
     selectedKeys.forEach(key => {
