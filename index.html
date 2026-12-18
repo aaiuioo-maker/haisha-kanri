@@ -759,7 +759,7 @@
 
     <div class="card" style="margin-top: 15px;">
         <h2 style="font-size:0.9rem; border-bottom:1px solid #ddd; margin:0 0 10px; padding-bottom:4px;">💾 データのバックアップ・復元</h2>
-        <p style="font-size:0.75rem; color:#666; margin-bottom:10px;">iPhoneの「ファイル」アプリに現在のデータを保存したり、過去のデータを読み込んだりできます。</p>
+        <p style="font-size:0.75rem; color:#666; margin-bottom:10px;">iPhoneの「ファイル」アプリに現在のデータを保存したり、過去のデータを読み込んだりできます。「🖼 画像を保存する」に入れた画像もいっしょに保存・復元します。</p>
         <div style="display:flex; gap:10px;">
             <button onclick="exportData()" style="background:#5ac8fa; color:white; border-radius:8px; border:none; padding:10px; flex:1; font-weight:bold; font-size:0.85rem;">⬆️ ファイルに保存</button>
             <button onclick="playSound('click'); document.getElementById('importFile').click()" style="background:#ff9500; color:white; border-radius:8px; border:none; padding:10px; flex:1; font-weight:bold; font-size:0.85rem;">⬇️ 復元する</button>
@@ -2172,11 +2172,34 @@ function generateImagePreview() {
     }, 100);
 }
 
-function exportData() {
+// 画像（IndexedDB の中身）を、ファイルに入れられる文字の形にする
+function gazouBlobToDataUrl(blob) {
+    return new Promise((ok, ng) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = () => ng(r.error); r.readAsDataURL(blob); });
+}
+async function gazouForExport() {
+    let items = [];
+    try { items = await gazouTx('readonly', st => st.getAll()) || []; } catch (e) { return []; }
+    const out = [];
+    for (const it of items) { try { out.push({ name: it.name || '', time: it.time || Date.now(), data: await gazouBlobToDataUrl(it.blob) }); } catch (e) {} }
+    return out;
+}
+// ファイルの画像を、今の「画像を保存する」の中身と入れかえる
+async function gazouFromImport(list) {
+    const recs = list.filter(g => g && typeof g.data === 'string' && g.data.startsWith('data:')).map(g => {
+        const [head, b64] = g.data.split(','); const type = (head.match(/data:([^;]+)/) || [])[1] || 'image/png';
+        const bin = atob(b64); const arr = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+        return { blob: new Blob([arr], { type }), name: g.name || '', time: g.time || Date.now() };
+    });
+    await gazouTx('readwrite', st => { st.clear(); recs.forEach(r => st.add(r)); return null; });
+    return recs.length;
+}
+
+async function exportData() {
     playSound('save'); const data = { history: localStorage.getItem('carpool_history'), groups: localStorage.getItem('carpool_masterGroups'), drivers: localStorage.getItem('carpool_masterDrivers'), memo: localStorage.getItem('carpool_total_memo'), calevents: localStorage.getItem('carpool_cal_events'), groupColorMap: localStorage.getItem('carpool_groupColorMap'), customEventNames: localStorage.getItem('carpool_customEventNames') };
+    data.images = await gazouForExport(); // 「画像を保存する」に入れた画像もいっしょに
     const blob = new Blob([JSON.stringify(data)], { type: 'application/json' }); const url = URL.createObjectURL(blob);
     const now = new Date(); const dateStr = `${now.getFullYear()}${(now.getMonth()+1).toString().padStart(2,'0')}${now.getDate().toString().padStart(2,'0')}`;
-    const a = document.createElement('a'); a.href = url; a.download = `haisha_backup_${dateStr}.json`; document.body.appendChild(a); a.click(); document.body.removeChild(a); URL.revokeObjectURL(url);
+    const a = document.createElement('a'); a.href = url; a.download = `haisha_backup_${dateStr}.json`; document.body.appendChild(a); a.click(); document.body.removeChild(a); setTimeout(() => URL.revokeObjectURL(url), 10000);
 }
 
 function importData(event) {
@@ -2190,7 +2213,9 @@ function importData(event) {
                 if (Array.isArray(data.addEvents)) { mergeSanpaiEvents(data.addEvents); event.target.value = ''; return; }
                 if (!confirm('現在のデータは上書きされます。読み込んでもよろしいですか？')) { event.target.value = ''; return; }
                 if (data.history) localStorage.setItem('carpool_history', data.history); if (data.groups) localStorage.setItem('carpool_masterGroups', data.groups); if (data.drivers) localStorage.setItem('carpool_masterDrivers', data.drivers); if (data.memo) localStorage.setItem('carpool_total_memo', data.memo); if (data.calevents) localStorage.setItem('carpool_cal_events', data.calevents); if (data.groupColorMap) localStorage.setItem('carpool_groupColorMap', data.groupColorMap); if (data.customEventNames) localStorage.setItem('carpool_customEventNames', data.customEventNames);
-                playSound('save'); setTimeout(() => { alert('データの復元が完了しました！アプリを再読み込みします。'); location.reload(); }, 100);
+                // 画像が入っているファイルなら、画像も入れかえる（画像の入っていない前のファイルなら、今の画像はそのまま）
+                const imgDone = Array.isArray(data.images) ? gazouFromImport(data.images).then(n => `（画像 ${n} 枚も）`).catch(() => '（画像はもどせませんでした）') : Promise.resolve('');
+                imgDone.then(extra => { playSound('save'); setTimeout(() => { alert(`データの復元が完了しました！${extra}アプリを再読み込みします。`); location.reload(); }, 100); });
             } catch (err) { playSound('delete'); setTimeout(() => alert('ファイルの読み込みに失敗しました。正しいバックアップファイルを選んでください。'), 50); }
             event.target.value = '';
         }; reader.readAsText(file);
