@@ -249,6 +249,10 @@
         .history-selector-box { background: #eef; padding: 8px; border-radius: 8px; margin-bottom: 10px; border: 1.5px solid var(--main-blue); }
         .history-list-mini { display: grid; grid-template-columns: 1fr; gap: 4px; max-height: 180px; overflow-y: auto; margin-top: 8px; }
         .history-list-mini .check-item { margin: 0; font-weight: normal; }
+        .day-nav { display: flex; gap: 6px; margin-top: 8px; }
+        .day-nav-btn { flex: 1; margin: 0; padding: 10px 4px; font-size: 0.85rem; font-weight: bold; background: var(--main-blue); color: #fff; border: none; border-radius: 8px; width: auto; }
+        .day-nav-btn:active { opacity: 0.7; }
+        .day-nav-info { text-align: center; font-size: 0.8rem; color: #555; margin-top: 6px; min-height: 1em; }
 
         .master-list-item { display: flex; justify-content: space-between; align-items: center; padding: 4px 6px; border-bottom: 1px solid #ddd; font-size: 0.85rem; gap: 4px; }
         .master-list-item:last-child { border-bottom: none; }
@@ -562,6 +566,7 @@
         <button class="home-btn home-btn-secondary" onclick="goStep(5)">📊 保存済みの配車表を見る</button>
         <button class="home-btn" style="background:#ff9500; color:white;" onclick="goStep(7)">📅 カレンダー（祭典予定）</button>
         <button class="home-btn home-btn-tertiary" onclick="goStep(6); renderMasterSettings();">⚙️ 名簿・車を管理する</button>
+        <button class="home-btn" style="background:#af52de; color:white;" onclick="goStep(8)">🖼 画像を保存する</button>
     </div>
 </div>
 
@@ -664,6 +669,13 @@
     <h1>📊 配車表データ選択</h1>
     <div class="history-selector-box">
         <label>📅 表示するデータを選んでください</label>
+        <!-- 1日ずつ順番に見る：押すたびに、保存した日を日付の順に1日だけ出す -->
+        <div class="day-nav">
+            <button type="button" class="day-nav-btn" onclick="dayNavGo('first')">⏮ 最初の日</button>
+            <button type="button" class="day-nav-btn" onclick="dayNavGo(-1)">◀ 前の日</button>
+            <button type="button" class="day-nav-btn" onclick="dayNavGo(1)">次の日 ▶</button>
+        </div>
+        <div id="dayNavInfo" class="day-nav-info"></div>
         <div id="multiDayChecks" class="history-list-mini"></div>
     </div>
     <div id="finalWrap">
@@ -758,6 +770,89 @@
 
     <button class="prev-btn" style="width:100%; margin-top:10px; padding:12px;" onclick="goStep(0)">🏠 ホームへ戻る</button>
 </div>
+
+<div id="step8" class="step-container">
+    <h1>🖼 画像の保存</h1>
+    <div class="card">
+        <p style="font-size:0.8rem; color:#555; margin:0 0 10px;">あとで見たい画像（地図・配車表・メモの写真など）を入れておけます。この端末の中に保存されます。</p>
+        <button onclick="playSound('click'); document.getElementById('gazouFile').click()" style="background:#af52de; color:white; border-radius:8px; border:none; padding:12px; width:100%; font-weight:bold; font-size:0.95rem;">＋ 画像を追加する</button>
+        <input type="file" id="gazouFile" accept="image/*" multiple style="display:none;" onchange="addGazou(event)">
+    </div>
+    <div id="gazouList" style="display:grid; grid-template-columns:repeat(auto-fill, minmax(140px, 1fr)); gap:10px;"></div>
+    <p id="gazouEmpty" style="text-align:center; color:#999; font-size:0.85rem; display:none;">まだ画像はありません</p>
+    <button class="prev-btn" style="width:100%; margin-top:15px; padding:12px;" onclick="goStep(0)">🏠 ホームへ戻る</button>
+</div>
+
+<div id="gazouViewer" onclick="closeGazou()" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.92); z-index:9999; overflow:auto; text-align:center;">
+    <div style="position:sticky; top:0; display:flex; justify-content:space-between; padding:10px;">
+        <button onclick="event.stopPropagation(); deleteGazouFromViewer()" style="background:#ff3b30; color:white; border:none; border-radius:8px; padding:8px 14px; font-weight:bold; width:auto; flex:none; margin:0;">🗑 消す</button>
+        <button onclick="closeGazou()" style="background:white; color:#333; border:none; border-radius:8px; padding:8px 14px; font-weight:bold; width:auto; flex:none; margin:0;">✕ 閉じる</button>
+    </div>
+    <img id="gazouBig" style="max-width:100%; height:auto;" onclick="event.stopPropagation()">
+    <div id="gazouName" style="color:#ccc; font-size:0.8rem; padding:8px;"></div>
+</div>
+
+<script>
+// --- 画像の保存（IndexedDB に入れる。localStorage では大きな画像が入らないため） ---
+let gazouDbP = null;
+function gazouDb() {
+    if (!gazouDbP) gazouDbP = new Promise((ok, ng) => {
+        const r = indexedDB.open('haisha_gazou', 1);
+        r.onupgradeneeded = () => r.result.createObjectStore('img', { keyPath: 'id', autoIncrement: true });
+        r.onsuccess = () => ok(r.result); r.onerror = () => ng(r.error);
+    });
+    return gazouDbP;
+}
+async function gazouTx(mode, fn) {
+    const db = await gazouDb();
+    return new Promise((ok, ng) => {
+        const tx = db.transaction('img', mode); const st = tx.objectStore('img');
+        const req = fn(st); tx.oncomplete = () => ok(req && req.result); tx.onerror = () => ng(tx.error);
+    });
+}
+let gazouUrls = [];
+let gazouOpenId = null;
+async function renderGazou() {
+    const list = document.getElementById('gazouList');
+    gazouUrls.forEach(u => URL.revokeObjectURL(u)); gazouUrls = [];
+    let items = [];
+    try { items = await gazouTx('readonly', st => st.getAll()); } catch (e) { list.innerHTML = '<p style="color:#d33;">画像を読みこめませんでした</p>'; return; }
+    items.sort((a, b) => b.time - a.time);
+    document.getElementById('gazouEmpty').style.display = items.length ? 'none' : 'block';
+    list.innerHTML = '';
+    items.forEach(it => {
+        const url = URL.createObjectURL(it.blob); gazouUrls.push(url);
+        const d = new Date(it.time);
+        const box = document.createElement('div');
+        box.style.cssText = 'background:#fff; border-radius:8px; overflow:hidden; box-shadow:0 1px 4px rgba(0,0,0,0.15); cursor:pointer;';
+        box.innerHTML = `<img src="${url}" style="width:100%; height:120px; object-fit:cover; display:block;"><div style="font-size:0.7rem; color:#666; padding:4px 6px;">${d.getMonth()+1}/${d.getDate()} ${('0'+d.getHours()).slice(-2)}:${('0'+d.getMinutes()).slice(-2)}</div>`;
+        box.onclick = () => openGazou(it.id, url, it.name, d);
+        list.appendChild(box);
+    });
+}
+async function addGazou(ev) {
+    const files = Array.from(ev.target.files || []);
+    for (const f of files) {
+        await gazouTx('readwrite', st => st.add({ blob: f, name: f.name, time: Date.now() }));
+    }
+    ev.target.value = '';
+    if (files.length) playSound('click');
+    renderGazou();
+}
+function openGazou(id, url, name, d) {
+    playSound('click'); gazouOpenId = id;
+    document.getElementById('gazouBig').src = url;
+    document.getElementById('gazouName').textContent = `${name || ''}（${d.getFullYear()}/${d.getMonth()+1}/${d.getDate()} に保存）`;
+    document.getElementById('gazouViewer').style.display = 'block';
+}
+function closeGazou() { document.getElementById('gazouViewer').style.display = 'none'; gazouOpenId = null; }
+async function deleteGazouFromViewer() {
+    if (gazouOpenId == null || !confirm('この画像を消しますか？')) return;
+    const id = gazouOpenId;
+    await gazouTx('readwrite', st => st.delete(id));
+    closeGazou(); renderGazou();
+}
+</script>
 
 <script>
 // --- プログラム（JavaScript） ---
@@ -1104,6 +1199,7 @@ function goStep(num) {
     document.getElementById('step' + num).classList.add('active'); window.scrollTo(0, 0);
     if(num === 5) renderMultiDayList();
     if(num === 7) renderCalendar();
+    if(num === 8) renderGazou();
 }
 
 function renderMasterSettings() {
@@ -1735,7 +1831,37 @@ function toggleHighlight(key, rawMemberName, id, type, isChecked) {
     if (type === 'gassho') updateFinalView(); // 合唱の説明（右上）を出す・消すため
 }
 
+// 1日ずつ順番に見る（◀ 前の日・次の日 ▶・⏮ 最初の日）
+//   ✓が1つだけのときは、その日のとなりへ動く。✓がないか2つ以上のときは、「次」なら最初の日、「前」なら最後の日から
+function dayNavGo(dir) {
+    const boxes = Array.from(document.querySelectorAll('.day-select-check'));
+    if (!boxes.length) { playSound('delete'); return; }
+    const checked = boxes.map((b, i) => b.checked ? i : -1).filter(i => i >= 0);
+    let i;
+    if (dir === 'first') i = 0;
+    else if (checked.length === 1) i = checked[0] + dir;
+    else i = dir > 0 ? 0 : boxes.length - 1;
+    if (i < 0 || i >= boxes.length) { playSound('delete'); updateDayNavInfo(i < 0 ? 'これが最初の日です' : 'これが最後の日です'); return; }
+    playSound('click');
+    boxes.forEach((b, k) => { b.checked = (k === i); });
+    updateFinalView();
+    const item = boxes[i].closest('.check-item');
+    if (item) item.scrollIntoView({ block: 'nearest' });
+}
+function updateDayNavInfo(note) {
+    const el = document.getElementById('dayNavInfo'); if (!el) return;
+    const boxes = Array.from(document.querySelectorAll('.day-select-check'));
+    const checked = boxes.map((b, i) => b.checked ? i : -1).filter(i => i >= 0);
+    let t = '';
+    if (!boxes.length) t = '保存した配車表はまだありません';
+    else if (checked.length === 1) t = `${checked[0] + 1} / ${boxes.length} 日目`;
+    else if (checked.length > 1) t = `${checked.length}日ぶんを表示中（全${boxes.length}日）`;
+    else t = `全${boxes.length}日`;
+    el.textContent = note ? `${t}　${note}` : t;
+}
+
 function updateFinalView() {
+    updateDayNavInfo();
     const h = loadHistory(); const selectedKeys = Array.from(document.querySelectorAll('.day-select-check:checked')).map(el => el.value);
     const view = document.getElementById('finalView'); view.innerHTML = '';
     if(selectedKeys.length === 0) { view.innerHTML = '<p style="text-align:center; padding:20px; color:#999; width:100%;">データを選択してください</p>'; return; }
@@ -3603,7 +3729,49 @@ window.CC_EXTRA = [...BLOCKS, ...MOBS, ...MC2, ...MC3, ...MC4, ...MC5];
     for (let k = 0; k < mv.seq.length; k++) { if (t < mv.seq[k][1]) return mv.html[k]; t -= mv.seq[k][1]; }
     return mv.html[0];
   }
+  // 横のカニ歩きだけ：正面を向いたまま左右に歩き、端で少し止まって手をふり、また反対へ歩く
+  //   （パソコンを打つ動きとマイクラふうの動きは使っていないが残してある。CC_WALK_ONLY を false にすればもどる）
+  //   絵の幅は34マス。体（手を入れて24マス）を 0〜10マスのあいだで動かす
+  const CC_WALK_ONLY = true;
+  const CRAB_MAX = 10, CRAB_TICK = 180, CRAB_IDLE = 6;
+  let cx = 0, cdir = 1, cmode = 'walk', ct = 0, clast = 0;
+  function crabFrame() {
+    const o = COLOR.O, k = COLOR.K, sx = cx;
+    let bob = 0, armL = 4, armR = 4, lift = [], look = 0;
+    if (cmode === 'walk') {
+      const ph = ct % 2;
+      lift = ph ? [1, 3] : [0, 2];      // 足を2本ずつ交互に上げる
+      bob = ph ? 0 : -1;                // 体を小さく弾ませる
+      look = cdir;                      // 歩く向きを見る
+    } else {
+      const ph = ct % 4;                // 止まっているときは手を交互にふる
+      if (ph === 1) armL = 1;
+      if (ph === 3) armR = 1;
+    }
+    let h = rect(sx + 4, bob, 16, 12, o) + rect(sx, bob + armL, 4, 4, o) + rect(sx + 20, bob + armR, 4, 4, o);
+    [4, 8, 14, 18].forEach((x, i) => { h += lift.includes(i) ? rect(sx + x, 12, 2, 2, o) : rect(sx + x, 12, 2, 4, o); });
+    h += rect(sx + 6 + look, bob + 2, 2, 2, k) + rect(sx + 16 + look, bob + 2, 2, 2, k);
+    return h;
+  }
+  function crabStep() {
+    ct++;
+    if (cmode === 'walk') {
+      cx += cdir;
+      if (cx <= 0 || cx >= CRAB_MAX) { cx = Math.max(0, Math.min(CRAB_MAX, cx)); cmode = 'idle'; ct = 0; }
+    } else if (ct >= CRAB_IDLE) {
+      cdir = cx >= CRAB_MAX ? -1 : 1; cmode = 'walk'; ct = 0;
+    }
+  }
   function draw(now) {
+    if (CC_WALK_ONLY) {
+      if (now - clast >= CRAB_TICK) { clast = now; crabStep(); }
+      const html = crabFrame();
+      svgs.filter(s => s.isConnected).forEach(s => {
+        if (shown.get(s) !== html) { s.innerHTML = html; shown.set(s, html); }
+      });
+      requestAnimationFrame(draw);
+      return;
+    }
     const base = Math.floor(now / (1000 / 30));
     const extra = window.CC_EXTRA ? extraFrame(now) : null;   // ときどき入る動き
     svgs.filter(s => s.isConnected).forEach(s => {
