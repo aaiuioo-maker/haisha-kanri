@@ -198,17 +198,15 @@
         .xmas-day .result-total { color: #c62828; }
         .xmas-greeting { display: block; margin-top: 6px; font-size: 0.9rem; font-weight: bold; color: #c62828; letter-spacing: 1px; }
         #finalViewTitle.xmas-title { border-bottom-color: #2e7d32 !important; }
-        /* 2027年1月1日と3日だけのお正月仕様（地は紫に青海波、帯は金、車は白。クリスマスと似ないように） */
-        .day-container.newyear-day { border: 5px double #f3d27a; background: #5b3a8c url("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAFAAAAAoCAYAAABpYH0BAAAAAXNSR0IArs4c6QAAAARnQU1BAACxjwv8YQUAAAAJcEhZcwAADsMAAA7DAcdvqGQAAARpSURBVGhD7ZnpThVBEIXvc6kRJShRNCJBJYJGBOOGW1AwCm9gDEHFGDfihsT9Cdt8NxapW7N1T/fM3B/+OCGh5/Zy+tTp6q7e7L4n7j/qo2f/0TUuHtxwC6MvCnFpZCPzmy7RKYHzI5vu5vG37v7Ujls5s+vW5357Y/XsrnswveOWJt71ibV9t4XWCZw/9MzdPrntVs99y5ACHs587xNTBIizvwGPZn64u5Mf3ZUjLzNjNolWCLx8+Lm7c+pDf5FFi4ZY+7syoF6Ul7cZa7O/3L3JT+7q0VeZ36VGowRCHKqxCmPRqcNO7MAqlPGaVGUjBGL0y6c/7y3i8fmf7taJ7WCV1QXjXx9/3SdP5oDHpt40kJRATlBCVYcSxF048DTzbVu4cezNgHWwsSk3MhmBTBTCZKJ4G4Ta77oAG8hpTSTI/LCRuf3xGxtNIJPQquvv8Mhm5rthABsKcTJX/Dk2OqIIZEKSv6G+Nk69FOBwk7DGJ2NCujaBDComzWRiJtEFOGjkxGbz657UtQhEaeJ3KHBYvC4U2A/5ooQ0Pmm/qUIwgZAnAzJ4CiPOA2Fm78H2m1Qgf9SHi20vQxCBLEqUV2e3ikD4cGrbJLgIWIfcNGIPAQFzkP5DvNybQMJUPI/F2vZQMElI0KmFhr0DA50maXDyXxuPJ5NUjP4YB7HY9jx4EUiYymnL35iwhTh9QwAoD0X7pj9y07DXRDYDEmLmJykZB6OPt3sRiOLolIX7dJqHxbGtgRClLxYb+77HfFCfJpPF8z/7rQ9CxVJJoJZ1nVSFsOK9Ty8O9djvUgAf05vEK42vqjVC7KqUQDoS3wkxVgGTl6cmwoswrdrRFEB9QgDj1jnBEYusvSxHLCVQQheTtm1VIGTlgKirhBigfP0iVEf1En2o2rYJejbXEk9iB/ZCN3DxKEAmTvjGno4x0HdfDgjbXgaiRa58okJbs+lJ5xZr/9SzMv01KARQnvQRmpQ2BTZUwpGk2bYXAeEsT31x63N/3NpsliPQs7lWUTLrU3NgQAlb3gFte5fQN6jSNQTWbAo9MLTmQJiKcRO2tr9hAJvK/NhkbUsxNZtCAi2qag6Sh0F2Cs/Di7XXhPpwEeRgYd4Lo1uZZDy0ZuNNoEZezQGfYGfrJsaQjleh7KIrG0DdjF03odeRIoip2dQiUCO25pD33A5Qcpk3QzJKCSGyiZpNNIEgjwSfmgNhon/D1Ql1FalYVKrzO9+X8KZqNkkIFITUHHRqgbpIf+w3ZUDlmsiilKnpmk1SAgVVNQedaLO4KqWWQW4L0pdua6Nm0wiBoKjmQNiK8lI9yqJe6VOubG3VbBojENiaA2EmnmfVEguIk80i3RJCm67ZDNyFbWMq6JoDQJkxYVsE7XWgjZpN7l246ZrD0sT7THsKLI7pMdLYAyir2QzchYsS2C5rDr4IeQT1gW/NJtcDh6nm4IPQZ/gyhNZscgnU6Lrm4IMuazaVBGp0UXOoQtc1myACBW3WHMowDDWbv47nbpdbPfLUAAAAAElFTkSuQmCC"); background-size: 40px 20px; } /* もようは PNG。SVG だと iPhone で画像にするとき「The operation is insecure」で失敗する */
-        .no-moyou .day-container.newyear-day { background-image: none; }
+        /* 2027年1月1日と3日だけのお正月仕様（地は白、縁は紫、日付の帯は黄色）。背景に絵を使うと iPhone で画像にできないことがあるので、色だけにする */
+        .day-container.newyear-day { border: 6px double #5b3a8c; background: #fff; }
         .newyear-day .result-title { background: #f3d27a; color: #3f2368; font-size: 1rem; }
         .newyear-day .result-title span { color: #3f2368 !important; }
-        .newyear-deco { align-self: center; text-align: center; font-size: 1.15rem; font-weight: bold; letter-spacing: 6px; margin: 0 0 12px; padding: 3px 18px; line-height: 1.3; color: #fff3c4; background: #3f2368; border-radius: 6px; }
-        .newyear-day .gassho-day-toggle { color: #3f2368; background: #fffaf0; border-color: #f3d27a; }
-        .newyear-day .result-car { border-color: #f3d27a !important; }
-        .newyear-day .result-car-header { border-bottom-color: #d9a520 !important; }
-        .newyear-day .result-total { align-self: flex-end; margin-top: 10px; padding: 3px 12px; border: none; border-radius: 6px; background: #3f2368; color: #fff3c4; }
-        .newyear-day .result-memo { background: #fffaf0; border: none; border-radius: 6px; margin-top: 8px; padding: 5px 8px; }
+        .newyear-deco { align-self: center; text-align: center; font-size: 1.15rem; font-weight: bold; letter-spacing: 6px; margin: 0 0 12px; padding: 3px 18px; line-height: 1.3; color: #fff3c4; background: #5b3a8c; border-radius: 6px; }
+        .newyear-day .gassho-day-toggle { color: #3f2368; background: #f6f2fc; border-color: #b9a5dc; }
+        .newyear-day .result-car { border-color: #5b3a8c !important; }
+        .newyear-day .result-car-header { border-bottom-color: #5b3a8c !important; }
+        .newyear-day .result-total { color: #4a2a7a; }
         #finalViewTitle.newyear-title { color: #4a2a7a !important; border-bottom: 3px double #5b3a8c !important; }
         .result-grid { display: grid; gap: 8px; flex-grow: 1; align-content: start; }
 
@@ -2177,15 +2175,11 @@ function generateImagePreview() {
             h2cOpts.windowWidth = captureWidth;
         }
         html2canvas(target, h2cOpts).then(canvas => {
-            const pngUrl = canvas.toDataURL('image/png'); // iPhone で失敗するならここ
-            restoreLayout(); target.classList.remove('no-moyou');
-            document.getElementById('loadingModal').style.display = 'none'; playSound('magic'); document.getElementById('previewImg').src = pngUrl; document.getElementById('imageModal').style.display = 'flex';
+            restoreLayout();
+            document.getElementById('loadingModal').style.display = 'none'; playSound('magic'); document.getElementById('previewImg').src = canvas.toDataURL('image/png'); document.getElementById('imageModal').style.display = 'flex';
         }).catch(error => {
             console.error("html2canvas error:", error);
             restoreLayout();
-            // 背景のもようのせいで失敗したときは、もようなしで1回だけ作り直す
-            if (target.querySelector('.newyear-day') && !target.classList.contains('no-moyou')) { target.classList.add('no-moyou'); generateImagePreview(); return; }
-            target.classList.remove('no-moyou');
             document.getElementById('loadingModal').style.display = 'none'; playSound('delete'); setTimeout(() => alert("画像の作成に失敗しました。原因: " + error.message), 50);
         });
     }, 100);
