@@ -198,15 +198,17 @@
         .xmas-day .result-total { color: #c62828; }
         .xmas-greeting { display: block; margin-top: 6px; font-size: 0.9rem; font-weight: bold; color: #c62828; letter-spacing: 1px; }
         #finalViewTitle.xmas-title { border-bottom-color: #2e7d32 !important; }
-        /* 2027年1月1日と3日だけのお正月仕様（朱色と金） */
-        .day-container.newyear-day { border: 5px double #c9a227; background: #fffdf5; }
-        .newyear-day .result-title { background: #b71c1c; color: #ffe9a8; border-top: 2px solid #c9a227; border-bottom: 2px solid #c9a227; }
-        .newyear-day .result-title span { color: #ffe9a8 !important; }
-        .newyear-deco { text-align: center; font-size: 1rem; letter-spacing: 4px; margin: -4px 0 12px; line-height: 1.3; }
-        .newyear-day .result-car { border-color: #c9a227 !important; }
-        .newyear-day .result-car-header { border-bottom-color: #c9a227 !important; }
-        .newyear-day .result-total { color: #b71c1c; }
-        #finalViewTitle.newyear-title { border-bottom: 3px double #c9a227 !important; }
+        /* 2027年1月1日と3日だけのお正月仕様（地は紫に青海波、帯は金、車は白。クリスマスと似ないように） */
+        .day-container.newyear-day { border: 5px double #f3d27a; background: #5b3a8c url("data:image/svg+xml;charset=UTF-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='40' height='20' viewBox='0 0 40 20'%3E%3Cg fill='%235b3a8c' stroke='%237d5cb0' stroke-width='1'%3E%3Ccircle cx='20' cy='20' r='19'/%3E%3Ccircle cx='20' cy='20' r='13'/%3E%3Ccircle cx='20' cy='20' r='7'/%3E%3Ccircle cx='0' cy='30' r='19'/%3E%3Ccircle cx='0' cy='30' r='13'/%3E%3Ccircle cx='0' cy='30' r='7'/%3E%3Ccircle cx='40' cy='30' r='19'/%3E%3Ccircle cx='40' cy='30' r='13'/%3E%3Ccircle cx='40' cy='30' r='7'/%3E%3C/g%3E%3C/svg%3E"); }
+        .newyear-day .result-title { background: #f3d27a; color: #3f2368; font-size: 1rem; }
+        .newyear-day .result-title span { color: #3f2368 !important; }
+        .newyear-deco { align-self: center; text-align: center; font-size: 1.15rem; font-weight: bold; letter-spacing: 6px; margin: 0 0 12px; padding: 3px 18px; line-height: 1.3; color: #fff3c4; background: #3f2368; border-radius: 6px; }
+        .newyear-day .gassho-day-toggle { color: #3f2368; background: #fffaf0; border-color: #f3d27a; }
+        .newyear-day .result-car { border-color: #f3d27a !important; }
+        .newyear-day .result-car-header { border-bottom-color: #d9a520 !important; }
+        .newyear-day .result-total { align-self: flex-end; margin-top: 10px; padding: 3px 12px; border: none; border-radius: 6px; background: #3f2368; color: #fff3c4; }
+        .newyear-day .result-memo { background: #fffaf0; border: none; border-radius: 6px; margin-top: 8px; padding: 5px 8px; }
+        #finalViewTitle.newyear-title { color: #4a2a7a !important; border-bottom: 3px double #5b3a8c !important; }
         .result-grid { display: grid; gap: 8px; flex-grow: 1; align-content: start; }
 
         .result-car { border: 1.5px solid #000 !important; border-radius: 8px; background: #fff !important; position: relative; overflow: hidden; padding: 0; }
@@ -1943,7 +1945,7 @@ function updateFinalView() {
         const formattedTitleDate = formatJapaneseDate(data.date); let dailyTotal = 0;
         const gasshoToggle = xmasDay ? '' : `<label class="gassho-day-toggle"><input type="checkbox" ${dayHasGassho ? 'checked' : ''} onchange="toggleDayGassho(${keyArg}, this.checked)"> 🎵 この日は合唱あり</label>`;
         const newYearDay = isNewYearDate(data.date); // 見た目だけお正月。係・皿洗い・誕生日・合唱はふつうの日と同じ
-        const dayDeco = xmasDay ? '<div class="xmas-deco">❄️🎄⭐🎁🔔🎁⭐🎄❄️</div>' : newYearDay ? '<div class="newyear-deco">🎍🌸🐑🌸🌅🌸🐑🌸🎍</div>' : '';
+        const dayDeco = xmasDay ? '<div class="xmas-deco">❄️🎄⭐🎁🔔🎁⭐🎄❄️</div>' : newYearDay ? '<div class="newyear-deco">🎍 謹賀新年 🎍</div>' : '';
         daysHtml += `<div class="day-container${xmasDay ? ' xmas-day' : newYearDay ? ' newyear-day' : ''}"><div class="result-title">${escapeHtml(data.event)} ${formattedTitleDate}</div>${dayDeco}${gasshoToggle}<div class="result-grid" style="grid-template-columns: ${columnsStyle};">`;
 
         data.activeCars.forEach(car => {
