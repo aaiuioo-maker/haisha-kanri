@@ -202,7 +202,7 @@
         .day-container.newyear-day { border: 6px double #5b3a8c; background: #fff; }
         .newyear-day .result-title { background: #f3d27a; color: #3f2368; font-size: 1rem; }
         .newyear-day .result-title span { color: #3f2368 !important; }
-        .newyear-deco { align-self: center; text-align: center; font-size: 1.15rem; font-weight: bold; letter-spacing: 6px; margin: 0 0 12px; padding: 3px 18px; line-height: 1.3; color: #fff3c4; background: #5b3a8c; border-radius: 6px; }
+        .newyear-deco { align-self: center; text-align: center; font-size: 0.9rem; font-weight: bold; letter-spacing: 4px; margin: 0 0 12px; padding: 2px 12px; line-height: 1.3; color: #fff3c4; background: #5b3a8c; border-radius: 6px; }
         .newyear-day .gassho-day-toggle { color: #3f2368; background: #f6f2fc; border-color: #b9a5dc; }
         .newyear-day .result-car { border-color: #5b3a8c !important; }
         .newyear-day .result-car-header { border-bottom-color: #5b3a8c !important; }
@@ -1944,7 +1944,7 @@ function updateFinalView() {
         const formattedTitleDate = formatJapaneseDate(data.date); let dailyTotal = 0;
         const gasshoToggle = xmasDay ? '' : `<label class="gassho-day-toggle"><input type="checkbox" ${dayHasGassho ? 'checked' : ''} onchange="toggleDayGassho(${keyArg}, this.checked)"> 🎵 この日は合唱あり</label>`;
         const newYearDay = isNewYearDate(data.date); // 見た目だけお正月。係・皿洗い・誕生日・合唱はふつうの日と同じ
-        const dayDeco = xmasDay ? '<div class="xmas-deco">❄️🎄⭐🎁🔔🎁⭐🎄❄️</div>' : newYearDay ? '<div class="newyear-deco">🎍 謹賀新年 🎍</div>' : '';
+        const dayDeco = xmasDay ? '<div class="xmas-deco">❄️🎄⭐🎁🔔🎁⭐🎄❄️</div>' : newYearDay ? '<div class="newyear-deco">🎍 迎春 🎍</div>' : '';
         daysHtml += `<div class="day-container${xmasDay ? ' xmas-day' : newYearDay ? ' newyear-day' : ''}"><div class="result-title">${escapeHtml(data.event)} ${formattedTitleDate}</div>${dayDeco}${gasshoToggle}<div class="result-grid" style="grid-template-columns: ${columnsStyle};">`;
 
         data.activeCars.forEach(car => {
