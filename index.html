@@ -2195,7 +2195,7 @@ async function gazouFromImport(list) {
 }
 
 async function exportData() {
-    playSound('save'); const data = { history: localStorage.getItem('carpool_history'), groups: localStorage.getItem('carpool_masterGroups'), drivers: localStorage.getItem('carpool_masterDrivers'), memo: localStorage.getItem('carpool_total_memo'), calevents: localStorage.getItem('carpool_cal_events'), groupColorMap: localStorage.getItem('carpool_groupColorMap'), customEventNames: localStorage.getItem('carpool_customEventNames') };
+    playSound('save'); const data = { history: localStorage.getItem('carpool_history'), groups: localStorage.getItem('carpool_masterGroups'), drivers: localStorage.getItem('carpool_masterDrivers'), memo: localStorage.getItem('carpool_total_memo'), calevents: localStorage.getItem('carpool_cal_events'), calYotei2027: localStorage.getItem('carpool_cal_yotei2027'), groupColorMap: localStorage.getItem('carpool_groupColorMap'), customEventNames: localStorage.getItem('carpool_customEventNames') };
     data.images = await gazouForExport(); // 「画像を保存する」に入れた画像もいっしょに
     const blob = new Blob([JSON.stringify(data)], { type: 'application/json' }); const url = URL.createObjectURL(blob);
     const now = new Date(); const dateStr = `${now.getFullYear()}${(now.getMonth()+1).toString().padStart(2,'0')}${now.getDate().toString().padStart(2,'0')}`;
@@ -2212,7 +2212,7 @@ function importData(event) {
                 // 参拝者だけのファイル（addEvents）は、今のデータに足すだけ。上書きはしない
                 if (Array.isArray(data.addEvents)) { mergeSanpaiEvents(data.addEvents); event.target.value = ''; return; }
                 if (!confirm('現在のデータは上書きされます。読み込んでもよろしいですか？')) { event.target.value = ''; return; }
-                if (data.history) localStorage.setItem('carpool_history', data.history); if (data.groups) localStorage.setItem('carpool_masterGroups', data.groups); if (data.drivers) localStorage.setItem('carpool_masterDrivers', data.drivers); if (data.memo) localStorage.setItem('carpool_total_memo', data.memo); if (data.calevents) localStorage.setItem('carpool_cal_events', data.calevents); if (data.groupColorMap) localStorage.setItem('carpool_groupColorMap', data.groupColorMap); if (data.customEventNames) localStorage.setItem('carpool_customEventNames', data.customEventNames);
+                if (data.history) localStorage.setItem('carpool_history', data.history); if (data.groups) localStorage.setItem('carpool_masterGroups', data.groups); if (data.drivers) localStorage.setItem('carpool_masterDrivers', data.drivers); if (data.memo) localStorage.setItem('carpool_total_memo', data.memo); if (data.calevents) { localStorage.setItem('carpool_cal_events', data.calevents); /* 2027年の予定が入る前のファイルなら、開き直したときに入れ直す */ if (data.calYotei2027) localStorage.setItem('carpool_cal_yotei2027', data.calYotei2027); else localStorage.removeItem('carpool_cal_yotei2027'); } if (data.groupColorMap) localStorage.setItem('carpool_groupColorMap', data.groupColorMap); if (data.customEventNames) localStorage.setItem('carpool_customEventNames', data.customEventNames);
                 // 画像が入っているファイルなら、画像も入れかえる（画像の入っていない前のファイルなら、今の画像はそのまま）
                 const imgDone = Array.isArray(data.images) ? gazouFromImport(data.images).then(n => `（画像 ${n} 枚も）`).catch(() => '（画像はもどせませんでした）') : Promise.resolve('');
                 imgDone.then(extra => { playSound('save'); setTimeout(() => { alert(`データの復元が完了しました！${extra}アプリを再読み込みします。`); location.reload(); }, 100); });
@@ -2284,6 +2284,35 @@ function getCalEvents() {
 function saveCalEvents(obj) {
     localStorage.setItem('carpool_cal_events', JSON.stringify(obj));
 }
+
+// 2027年の岡田茂吉研究所の予定。はじめて開いたときに1回だけカレンダーに入れる（あとから消したり足したりできる）
+const YOTEI_2027 = {
+    '2027-01-01': ['新年祭'], '2027-01-03': ['新年祭'], '2027-01-04': ['休'], '2027-01-05': ['休'], '2027-01-06': ['休'], '2027-01-07': ['休'], '2027-01-10': ['御祈願', 'P会'], '2027-01-13': ['奉仕'], '2027-01-15': ['慰霊祭'],
+    '2027-02-01': ['MC'], '2027-02-02': ['MC'], '2027-02-04': ['立春祭'], '2027-02-07': ['御祈願', 'P会'], '2027-02-10': ['奉仕'], '2027-02-12': ['慰霊祭'],
+    '2027-03-05': ['MC'], '2027-03-07': ['MC'], '2027-03-10': ['奉仕'], '2027-03-12': ['慰霊祭'], '2027-03-14': ['御祈願', 'P会'],
+    '2027-04-02': ['MC'], '2027-04-04': ['MC'], '2027-04-07': ['奉仕'], '2027-04-09': ['慰霊祭'], '2027-04-11': ['御祈願', 'P会'],
+    '2027-05-01': ['MC'], '2027-05-02': ['MC'], '2027-05-03': ['休'], '2027-05-04': ['休'], '2027-05-05': ['休'], '2027-05-06': ['休'], '2027-05-09': ['御祈願', 'P会'], '2027-05-12': ['奉仕'], '2027-05-14': ['慰霊祭'],
+    '2027-06-13': ['地上天国祭・Ufes'], '2027-06-15': ['地上天国祭・Ufes'], '2027-06-17': ['奉仕'], '2027-06-18': ['慰霊祭'],
+    '2027-07-02': ['MC'], '2027-07-04': ['MC'], '2027-07-07': ['奉仕'], '2027-07-09': ['慰霊祭'], '2027-07-11': ['御祈願', 'P会'],
+    '2027-08-01': ['世界平和祈願祭'], '2027-08-03': ['世界平和祈願祭'], '2027-08-08': ['御祈願', 'P会'], '2027-08-09': ['休'], '2027-08-10': ['休'], '2027-08-11': ['休'], '2027-08-12': ['休'], '2027-08-13': ['休'], '2027-08-14': ['休'], '2027-08-18': ['奉仕'], '2027-08-20': ['慰霊祭'],
+    '2027-09-03': ['MC'], '2027-09-05': ['MC'], '2027-09-08': ['奉仕'], '2027-09-10': ['慰霊祭'], '2027-09-12': ['御祈願', 'P会'],
+    '2027-10-01': ['広美建設祈願祭'], '2027-10-03': ['広美建設祈願祭'], '2027-10-06': ['奉仕'], '2027-10-08': ['慰霊祭'], '2027-10-10': ['御祈願', 'P会'],
+    '2027-11-01': ['MC'], '2027-11-03': ['MC'], '2027-11-07': ['御祈願', 'P会'], '2027-11-10': ['奉仕'], '2027-11-12': ['慰霊祭'],
+    '2027-12-03': ['感謝祭'], '2027-12-05': ['感謝祭'], '2027-12-08': ['奉仕'], '2027-12-10': ['慰霊祭'], '2027-12-12': ['御祈願', 'P会'], '2027-12-23': ['御生誕祭']
+};
+
+function addYotei2027() {
+    if (localStorage.getItem('carpool_cal_yotei2027')) return;
+    const calEvents = getCalEvents();
+    for (const date in YOTEI_2027) {
+        const list = calEvents[date] || [];
+        YOTEI_2027[date].forEach(name => { if (!list.includes(name)) list.push(name); });
+        calEvents[date] = list;
+    }
+    saveCalEvents(calEvents);
+    localStorage.setItem('carpool_cal_yotei2027', '1');
+}
+addYotei2027();
 
 function pad2(n) { return n < 10 ? "0" + n : "" + n; }
 
