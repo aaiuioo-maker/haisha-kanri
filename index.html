@@ -2257,23 +2257,38 @@ function gifTheme() {
     gifName = `配車表_${date || 'GIF'}.gif`;
     const title = document.getElementById('finalViewTitle');
     if (title && title.classList.contains('xmas-title')) return { cars: ['🚗', '🎅', '観光バス', '⛄', 'クリッパー'], fall: '❄️', sky: '#e3f2fd' };
-    if (title && title.classList.contains('newyear-title')) return { cars: ['🚗', '観光バス', '🚕', 'クリッパー', '🚙', '🚌'], fall: '❄️', sky: '#fff8e1', scatter: true, sheep: 4 };
+    if (title && title.classList.contains('newyear-title')) return { cars: ['🚗', '観光バス', '🚕', '白い車', '黄色いバス', 'クリッパー', '🚙', '🚌'], fall: '❄️', sky: '#fff8e1', scatter: true, sheep: 4 };
     const m = Number(date.split('-')[1]) || 0;
     const fall = m >= 3 && m <= 5 ? '🌸' : m >= 6 && m <= 8 ? '🌻' : m >= 9 && m <= 11 ? '🍁' : '❄️';
-    return { cars: ['🚗', '観光バス', '🚕', 'クリッパー', '🚙', '🚌'], fall, sky: '#e3f2fd' };
+    return { cars: ['🚗', '観光バス', '🚕', '白い車', '黄色いバス', 'クリッパー', '🚙', '🚌'], fall, sky: '#e3f2fd' };
 }
 
-// 観光バスの絵（左向き）。x は真ん中、y はタイヤの下、s は大きさ
-function gifDrawBus(g, x, y, s) {
-    const L = s * 2.3, H = s * 0.82, x0 = x - L / 2, y0 = y - H - s * 0.1;
+// バスの色。body は車体、band は太い帯、line は細い線、n は窓の数（多いほど長い）
+const GIF_BUS = {
+    '観光バス': { body: '#ffffff', edge: '#7f1d1d', band: '#d32f2f', line: '#f59e0b', n: 5 },
+    '黄色いバス': { body: '#ffd84d', edge: '#8a5a00', band: '#ef8f00', line: '#ffffff', n: 4 }
+};
+// 車の長さ。絵文字は機械によって形がちがうので、その場で幅を測る
+function gifCarLength(g, c, size) {
+    if (GIF_BUS[c]) return (0.45 + GIF_BUS[c].n * 0.37) * size;
+    if (c === 'クリッパー') return 1.47 * size;
+    if (c === '白い車') return 1.55 * size;
+    g.font = `${size}px sans-serif`;
+    const m = g.measureText(c);
+    return m.actualBoundingBoxLeft + m.actualBoundingBoxRight || size;
+}
+
+// バスの絵（左向き）。x は真ん中、y はタイヤの下、s は大きさ
+function gifDrawBus(g, x, y, s, look) {
+    const L = s * (0.45 + look.n * 0.37), H = s * 0.82, x0 = x - L / 2, y0 = y - H - s * 0.1;
     const box = (c, bx, by, bw, bh, r) => { g.fillStyle = c; g.beginPath(); g.moveTo(bx + r, by); g.arcTo(bx + bw, by, bx + bw, by + bh, r); g.arcTo(bx + bw, by + bh, bx, by + bh, r); g.arcTo(bx, by + bh, bx, by, r); g.arcTo(bx, by, bx + bw, by, r); g.closePath(); g.fill(); };
-    box('#7f1d1d', x0, y0, L, H, s * 0.14);
-    box('#ffffff', x0 + s * 0.03, y0 + s * 0.03, L - s * 0.06, H - s * 0.06, s * 0.12);
-    g.fillStyle = '#d32f2f'; g.fillRect(x0 + s * 0.03, y0 + H * 0.82, L - s * 0.06, H * 0.12); // 赤い帯
+    box(look.edge, x0, y0, L, H, s * 0.14);
+    box(look.body, x0 + s * 0.03, y0 + s * 0.03, L - s * 0.06, H - s * 0.06, s * 0.12);
+    g.fillStyle = look.band; g.fillRect(x0 + s * 0.03, y0 + H * 0.82, L - s * 0.06, H * 0.12); // 太い帯
     box('#29506d', x0 + s * 0.05, y0 + H * 0.1, s * 0.24, H * 0.44, s * 0.05); // 前の大きな窓
-    for (let i = 0; i < 5; i++) box('#4f8fb8', x0 + s * (0.36 + i * 0.37), y0 + H * 0.1, s * 0.32, H * 0.3, s * 0.04);
+    for (let i = 0; i < look.n; i++) box('#4f8fb8', x0 + s * (0.36 + i * 0.37), y0 + H * 0.1, s * 0.32, H * 0.3, s * 0.04);
     g.fillStyle = '#fbc02d'; g.fillRect(x0 + s * 0.02, y0 + H * 0.68, s * 0.08, H * 0.12); // ライト
-    g.fillStyle = '#f59e0b'; g.fillRect(x0 + s * 0.03, y0 + H * 0.72, L - s * 0.06, H * 0.05); // 細いオレンジの線
+    g.fillStyle = look.line; g.fillRect(x0 + s * 0.03, y0 + H * 0.72, L - s * 0.06, H * 0.05); // 細い線
     for (const wx of [x0 + s * 0.5, x0 + L - s * 0.5]) {
         g.fillStyle = '#222222'; g.beginPath(); g.arc(wx, y - s * 0.15, s * 0.17, 0, Math.PI * 2); g.fill();
         g.fillStyle = '#cccccc'; g.beginPath(); g.arc(wx, y - s * 0.15, s * 0.07, 0, Math.PI * 2); g.fill();
@@ -2299,6 +2314,24 @@ function gifDrawClipper(g, x, y, s) {
     for (const wx of [x0 + L * 0.2, x0 + L * 0.8]) {
         g.fillStyle = '#222222'; g.beginPath(); g.arc(wx, y - s * 0.15, s * 0.16, 0, Math.PI * 2); g.fill();
         g.fillStyle = '#d5d9dd'; g.beginPath(); g.arc(wx, y - s * 0.15, s * 0.08, 0, Math.PI * 2); g.fill();
+    }
+}
+
+// 白い乗用車の絵。左向き。数字の意味はバスと同じ
+function gifDrawCar(g, x, y, s) {
+    const L = s * 1.5, H = s * 0.62, x0 = x - L / 2, y0 = y - H - s * 0.1, X = a => x0 + L * a, Y = b => y0 + H * b;
+    g.lineJoin = 'round'; g.lineWidth = Math.max(1.5, s * 0.05); g.strokeStyle = '#5b6470'; g.fillStyle = '#ffffff';
+    g.beginPath(); g.moveTo(X(0.01), Y(0.92)); g.lineTo(X(0), Y(0.6)); g.quadraticCurveTo(X(0.02), Y(0.45), X(0.24), Y(0.42)); // ボンネット
+    g.quadraticCurveTo(X(0.34), Y(0.02), X(0.45), Y(0)); g.lineTo(X(0.64), Y(0)); g.quadraticCurveTo(X(0.76), Y(0.04), X(0.85), Y(0.4)); // 屋根
+    g.quadraticCurveTo(X(0.99), Y(0.43), X(1), Y(0.58)); g.lineTo(X(0.99), Y(0.92)); g.closePath(); g.fill(); g.stroke();
+    const part = (c, pts) => { g.fillStyle = c; g.beginPath(); pts.forEach(([a, b], i) => g[i ? 'lineTo' : 'moveTo'](X(a), Y(b))); g.closePath(); g.fill(); };
+    part('#3f6278', [[0.3, 0.42], [0.39, 0.12], [0.53, 0.12], [0.53, 0.42]]); part('#3f6278', [[0.57, 0.42], [0.57, 0.12], [0.67, 0.12], [0.78, 0.42]]); // 窓
+    part('#cfd6dd', [[0.01, 0.78], [0.99, 0.78], [0.99, 0.9], [0.01, 0.9]]); // 下のかげ
+    part('#9aa2ab', [[0.545, 0.44], [0.555, 0.44], [0.555, 0.78], [0.545, 0.78]]); // ドアの線
+    part('#fbc02d', [[0.01, 0.52], [0.08, 0.5], [0.08, 0.64], [0.01, 0.64]]); part('#d32f2f', [[0.94, 0.5], [0.99, 0.52], [0.99, 0.66], [0.94, 0.66]]); // ライト
+    for (const wx of [X(0.22), X(0.79)]) {
+        g.fillStyle = '#222222'; g.beginPath(); g.arc(wx, y - s * 0.15, s * 0.155, 0, Math.PI * 2); g.fill();
+        g.fillStyle = '#cccccc'; g.beginPath(); g.arc(wx, y - s * 0.15, s * 0.07, 0, Math.PI * 2); g.fill();
     }
 }
 
@@ -2334,18 +2367,21 @@ function gifDrawRoad(g, w, fullH, t, theme) {
         const p = (t * GIF_FALLS + (i * 0.618) % 1) % 1;
         g.fillText(theme.fall, (i + 0.5) * w / n + Math.sin((p + i * 0.3) * Math.PI * 2) * h * 0.15, p * (h + fs * 2) - fs);
     }
-    const size = Math.round(h * 0.56);
+    const size = Math.round(h * (theme.cars.length > 6 ? 0.5 : 0.56)); // 車が多い日は、少し小さくする
     g.fillStyle = '#6b7280'; g.fillRect(0, roadY, w, h - roadY);
     g.fillStyle = '#ffffff';
     const dash = w / 24, lineH = Math.max(2, Math.round(h * 0.04)), lineY = Math.round(roadY + (h - roadY) * 0.5);
     for (let i = 0; i < 24; i++) g.fillRect(Math.round(i * dash), lineY, Math.round(dash * 0.5), lineH);
     // 車の絵文字は左を向いているので、右から左へ走らせる
     const span = w + size * 3;
-    const kinds = theme.cars.length;
+    const kinds = theme.cars.length, lens = theme.cars.map(c => gifCarLength(g, c, size));
+    const gap = (span / 2 - lens.reduce((a, b) => a + b, 0)) / kinds; // 車と車の間（どこも同じ広さ）
+    let front = 0; const mids = lens.map(l => { const m = front + l / 2; front += l + gap; return m / (span / 2); }); // 車の真ん中の場所
     [...theme.cars, ...theme.cars].forEach((c, i) => {
-        const x = (((i / kinds - t) / 2 % 1) + 1) % 1 * span - size * 1.5;
+        const x = (((mids[i % kinds] + Math.floor(i / kinds) - t) / 2 % 1) + 1) % 1 * span - size * 1.5;
         const bob = Math.abs(Math.sin((t * 40 + i % kinds * 0.37) * Math.PI)) * h * 0.05;
-        if (c === '観光バス') { gifDrawBus(g, x, roadY + size * 0.18 - bob, size * 1.05); return; }
+        if (GIF_BUS[c]) { gifDrawBus(g, x, roadY + size * 0.18 - bob, size, GIF_BUS[c]); return; }
+        if (c === '白い車') { gifDrawCar(g, x, roadY + size * 0.18 - bob, size); return; }
         if (c === 'クリッパー') { gifDrawClipper(g, x, roadY + size * 0.18 - bob, size); return; }
         g.font = `${size}px sans-serif`; g.fillStyle = '#000';
         g.fillText(c, x, roadY - size * 0.32 - bob);
