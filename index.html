@@ -2253,6 +2253,8 @@ function gifBoxes(target) {
 
 // 動物とふってくるものを出す月。ほかの月は車だけ走る（出したい月の数字を足すと、下の飾りが出る）
 const GIF_MONTHS_ON = [1];
+// 車だけの月のうち、結晶の雪もふらせる月
+const GIF_SNOW_MONTHS = [2];
 
 // 月ごとの飾り。falls はふってくるもの、walker は手前を歩くもの、spot は1匹だけが立ち止まる場所にあるもの
 // act は立ち止まってすること（食べる・見る・おどろく）。上の空と車は、どの月も同じ
@@ -2281,7 +2283,7 @@ function gifTheme() {
     const m = is('xmas-title') ? 12 : is('newyear-title') ? 1 : mm || new Date().getMonth() + 1;
     // クリスマスの日（12/23）だけは、前からあるサンタと雪だるまも走る
     const cars = is('xmas-title') ? ['🚗', '🎅', '観光バス', '⛄', 'クリッパー'] : ['🚗', '観光バス', '🚕', '白い軽', '黄色いバス', 'クリッパー'];
-    return { cars, sky: '#fff8e1', ...(GIF_MONTHS_ON.includes(m) ? { ...GIF_MONTHS[m], walkers: 4 } : { falls: [], walkers: 0 }), month: m };
+    return { cars, sky: '#fff8e1', ...(GIF_MONTHS_ON.includes(m) ? { ...GIF_MONTHS[m], walkers: 4 } : { falls: GIF_SNOW_MONTHS.includes(m) && !is('xmas-title') ? ['結晶'] : [], walkers: 0 }), month: m };
 }
 
 // バスの色。body は車体、band は太い帯、line は細い線、n は窓の数（多いほど長い）
@@ -2410,12 +2412,28 @@ function gifDrawWalker(g, theme, x, y, s, step, on = 0, run = false, chew = 0) {
     g.restore();
 }
 
+// ふってくるもの1つずつの、大きさ・1回りでふる回数・こさ。結晶の雪は大・中・小をまぜて、小さいほどうすく、ゆっくりにする
+function gifFlake(kind, i, size) {
+    if (kind !== '結晶') return { s: size, times: GIF_FALLS, a: 1 };
+    const [q, times, a] = [[1, 5, 1], [0.42, 3, 0.55], [0.68, 4, 0.8], [0.36, 3, 0.45], [0.9, 5, 0.95], [0.5, 4, 0.6], [0.4, 3, 0.5]][i % 7];
+    return { s: size * 1.6 * q, times, a };
+}
+
 // ふってくるもの（真ん中が x, y）。豆と梅は絵文字がないので描く
 function gifDrawFall(g, c, x, y, size) {
     if (c === '豆') {
         g.fillStyle = '#a9743a'; g.beginPath(); g.ellipse(x, y, size * 0.33, size * 0.27, 0.5, 0, Math.PI * 2); g.fill();
         g.fillStyle = '#e8c283'; g.beginPath(); g.ellipse(x, y, size * 0.27, size * 0.21, 0.5, 0, Math.PI * 2); g.fill();
         g.fillStyle = '#8a5a2b'; g.beginPath(); g.ellipse(x + size * 0.1, y + size * 0.05, size * 0.08, size * 0.03, 0.5, 0, Math.PI * 2); g.fill();
+    } else if (c === '結晶') {
+        const R = size * 0.46; g.strokeStyle = '#86a3c3'; g.lineCap = 'round'; g.lineWidth = Math.max(1, size * 0.075);
+        g.beginPath();
+        for (let i = 0; i < 6; i++) {
+            const q = i * Math.PI / 3, at = (d, o) => [x + Math.cos(q) * d - Math.sin(q) * o, y + Math.sin(q) * d + Math.cos(q) * o];
+            g.moveTo(x, y); g.lineTo(...at(R, 0));
+            for (const [d, len] of [[0.36, 0.2], [0.68, 0.24]]) for (const o of [-1, 1]) { g.moveTo(...at(R * d, 0)); g.lineTo(...at(R * (d + len * 0.8), R * len * o)); }
+        }
+        g.stroke();
     } else if (c === '梅') {
         for (const [col, rr] of [['#c2185b', 0.2], ['#f06292', 0.165]]) for (let i = 0; i < 5; i++) { const q = (i / 5 - 0.25) * Math.PI * 2; g.fillStyle = col; g.beginPath(); g.arc(x + Math.cos(q) * size * 0.23, y + Math.sin(q) * size * 0.23, size * rr, 0, Math.PI * 2); g.fill(); }
         g.fillStyle = '#ffe082'; g.beginPath(); g.arc(x, y, size * 0.11, 0, Math.PI * 2); g.fill();
@@ -2452,9 +2470,12 @@ function gifDrawRoad(g, w, fullH, t, theme) {
     g.textAlign = 'center'; g.textBaseline = 'middle';
     const n = Math.max(6, Math.round(w / h));
     const fs = gifPetalSize(w);
-    if (theme.falls.length) for (let i = 0; i < n; i++) {
-        const p = (t * GIF_FALLS + (i * 0.618) % 1) % 1;
-        gifDrawFall(g, theme.falls[i % theme.falls.length], (i + 0.5) * w / n + Math.sin((p + i * 0.3) * Math.PI * 2) * h * 0.15, p * (h + fs * 2) - fs, fs);
+    const many = theme.falls[0] === '結晶' ? n * 2 : n;
+    if (theme.falls.length) for (let i = 0; i < many; i++) {
+        const c = theme.falls[i % theme.falls.length], f = gifFlake(c, i, fs), p = (t * f.times + (i * 0.618) % 1) % 1;
+        g.globalAlpha = f.a;
+        gifDrawFall(g, c, (i + 0.5) * w / many + Math.sin((p + i * 0.3) * Math.PI * 2) * h * 0.15, p * (h + f.s * 2) - f.s, f.s);
+        g.globalAlpha = 1;
     }
     const size = Math.round(h * (theme.cars.length > 5 ? 0.46 : 0.56)); // 車が多い日は、少し小さくする
     g.fillStyle = '#6b7280'; g.fillRect(0, roadY, w, h - roadY);
@@ -2494,19 +2515,22 @@ function gifDrawRoad(g, w, fullH, t, theme) {
 }
 
 // 枠の外の白い所に舞う花びら。t は 0〜1 で、1 で最初の場所にもどる
-function gifPetals(area, w, h, top, k, falls) {
-    const sc = r => ({ x: r.x * k, y: r.y * k + top, w: r.w * k, h: r.h * k });
+function gifPetals(area, w, h, top, k, falls, cut) {
+    const sc = r => ({ x: r.x * k, y: r.y * k + top - cut, w: r.w * k, h: r.h * k });
     const days = area.days.map(sc), frames = area.frames.map(sc), text = area.text.map(sc);
-    const size = gifPetalSize(w);
+    const snow = falls[0] === '結晶', size = Math.round(gifPetalSize(w) * (snow ? 1.6 : 1)); // いちばん大きいものの大きさ
     const left = Math.min(...days.map(r => r.x)), right = Math.max(...days.map(r => r.x + r.w));
     const dayTop = Math.min(...days.map(r => r.y)), dayBottom = Math.max(...days.map(r => r.y + r.h));
     const list = [];
     // 題のまわりと、いちばん下の2か所に散らす（左右のはしには出さない）
     const add = (n, x0, x1, y0, y1, seed) => {
-        for (let i = 0; i < n; i++) list.push({ x: x0 + (x1 - x0) * ((i + 0.5) / n), y0: y0 - size, y1: y1 + size, p: (i * 0.618 + seed) % 1, s: size, n: i, turn: falls[0] === '💧' ? 0 : i % 2 ? 1 : -1 }); // 雨つぶは回さない
+        for (let i = 0; i < n; i++) {
+            const f = gifFlake(falls[0], i, gifPetalSize(w)), shift = snow ? (i * 0.37 % 1 - 0.5) * 0.8 : 0; // 雪は、横の場所もばらばらにする
+            list.push({ x: x0 + (x1 - x0) * ((i + 0.5 + shift) / n), y0: y0 - f.s, y1: y1 + f.s, p: (i * 0.618 + seed) % 1, s: f.s, times: f.times, a: f.a, n: i, turn: falls[0] === '💧' ? 0 : i % 2 ? 1 : -1 }); // 雨つぶは回さない
+        }
     };
-    add(18, left, right, top, dayTop, 0.2);
-    add(12, left, right, dayBottom, h, 0.7);
+    add(snow ? 28 : 18, left, right, top, dayTop, 0.2);
+    add(snow ? 18 : 12, left, right, dayBottom, h, 0.7);
     const holes = [...days, ...frames].map(r => [Math.floor(r.x) - 1, Math.floor(r.y) - 1, Math.ceil(r.x + r.w) + 1, Math.ceil(r.y + r.h) + 1]);
     // 絵文字を回して描くのはおそいので、1回だけ絵にして使い回す
     const S = size, stamps = falls.map(c => {
@@ -2524,13 +2548,13 @@ function gifPetals(area, w, h, top, k, falls) {
             g.clearRect(0, 0, sheet.width, sheet.height);
             const spots = [];
             for (const f of list) {
-                const p = (t * GIF_FALLS + f.p) % 1, x = f.x + Math.sin((p + f.p) * Math.PI * 2) * f.s * 0.5, y = f.y0 + (f.y1 - f.y0) * p;
+                const p = (t * f.times + f.p) % 1, x = f.x + Math.sin((p + f.p) * Math.PI * 2) * f.s * 0.5, y = f.y0 + (f.y1 - f.y0) * p;
                 // 説明の字に近づくと、うすくなって消える
-                let alpha = 1;
+                let alpha = 1; // このあと、もとのこさ（f.a）をかける
                 for (const r of text) alpha = Math.min(alpha, Math.hypot(Math.max(r.x - x, 0, x - r.x - r.w), Math.max(r.y - y, 0, y - r.y - r.h)) / f.s - 0.8);
                 if (alpha <= 0.05) continue;
                 const n = spots.length, sx = n % cols * cell, sy = Math.floor(n / cols) * cell, ix = Math.floor(x), iy = Math.floor(y);
-                g.save(); g.globalAlpha = alpha; g.translate(sx + half + x - ix, sy + half + y - iy); g.rotate(f.turn * p * Math.PI * 2);
+                g.save(); g.globalAlpha = alpha * f.a; g.translate(sx + half + x - ix, sy + half + y - iy); g.rotate(f.turn * p * Math.PI * 2);
                 g.drawImage(stamps[f.n % stamps.length], -f.s, -f.s, f.s * 2, f.s * 2); g.restore();
                 const x0 = ix - half, y0 = iy - half;
                 spots.push({ sx, sy, x0, y0, xa: Math.max(0, x0), ya: Math.max(top, y0), xb: Math.min(w, x0 + cell), yb: Math.min(h, y0 + cell), near: holes.filter(r => r[0] < x0 + cell && r[2] > x0 && r[1] < y0 + cell && r[3] > y0) });
@@ -2575,7 +2599,7 @@ async function gifMake(src, area, theme, onProgress, stopped) {
     gifDrawRoad(road, w, roadH, 0, theme);
     full.drawImage(road.canvas, 0, 0);
     const first = full.getImageData(0, 0, w, h).data;
-    const petals = theme.falls.length && area && area.days.length ? gifPetals(area, w, h, roadH, k * 2, theme.falls) : null; // 画像は画面の2倍の大きさ
+    const petals = theme.falls.length && area && area.days.length ? gifPetals(area, w, h, roadH, k * 2, theme.falls, cut * k) : null; // 画像は画面の2倍の大きさ
     let cur = petals ? petals.at(0) : null;
     // 道の色は、時間をずらした4コマからえらぶ（始めのコマにない色も入れる）
     const roads = new Uint8ClampedArray(w * roadH * 16);
