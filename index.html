@@ -2195,7 +2195,9 @@ function generateImagePreview() {
 // ===== GIF（動く画像）で保存 =====
 // できあがった配車表の画像の上に細い「道」を足し、そこを車が走る。表の字は動かさない。
 // お正月の日は、枠の外の白い所にも花びらが舞う。2コマ目からは変わった所だけを入れるので、ファイルが軽い。
-const GIF_MAX_W = 2400, GIF_FRAMES = 80, GIF_DELAY = 10; // DELAY は 1/100 秒。80コマ × 0.1秒 = 8秒で車が横切る
+const GIF_MAX_W = 2400, GIF_FRAMES = 160, GIF_DELAY = 20; // DELAY は 1/100 秒。160コマ × 0.2秒 = 32秒で車が横切る
+const GIF_FALLS = 4; // そのあいだに、花びらや雪がふる回数（1回は 32 ÷ 4 = 8秒）
+const gifPetalSize = w => Math.round(Math.max(18, w * 0.017)); // お正月の花びらの大きさ（道の上も、表のまわりも同じ）
 let gifSource = null, gifArea = null, gifBlob = null, gifUrl = null, gifJob = 0, gifName = '';
 
 function gifReset(canvas, boxes) {
@@ -2267,10 +2269,11 @@ function gifDrawRoad(g, w, h, t, theme) {
     const roadY = Math.round(h * 0.76);
     g.textAlign = 'center'; g.textBaseline = 'middle';
     const n = Math.max(6, Math.round(w / h));
-    g.font = `${Math.round(h * 0.2)}px sans-serif`; g.fillStyle = '#e57399';
+    const fs = theme.scatter ? gifPetalSize(w) : Math.round(h * 0.2);
+    g.font = `${fs}px sans-serif`; g.fillStyle = '#e57399';
     for (let i = 0; i < n; i++) {
-        const p = (t + (i * 0.618) % 1) % 1;
-        g.fillText(theme.fall, (i + 0.5) * w / n + Math.sin((p + i * 0.3) * Math.PI * 2) * h * 0.15, p * h * 1.3 - h * 0.15);
+        const p = (t * GIF_FALLS + (i * 0.618) % 1) % 1;
+        g.fillText(theme.fall, (i + 0.5) * w / n + Math.sin((p + i * 0.3) * Math.PI * 2) * h * 0.15, p * (h + fs * 2) - fs);
     }
     g.fillStyle = '#6b7280'; g.fillRect(0, roadY, w, h - roadY);
     g.fillStyle = '#ffffff';
@@ -2281,7 +2284,7 @@ function gifDrawRoad(g, w, h, t, theme) {
     g.font = `${size}px sans-serif`; g.fillStyle = '#000';
     theme.cars.forEach((c, i) => {
         const x = (((i / theme.cars.length - t) % 1) + 1) % 1 * span - size * 0.7;
-        const bob = Math.abs(Math.sin((t * 10 + i * 0.37) * Math.PI)) * h * 0.05;
+        const bob = Math.abs(Math.sin((t * 40 + i * 0.37) * Math.PI)) * h * 0.05;
         g.fillText(c, x, roadY - size * 0.32 - bob);
     });
 }
@@ -2290,22 +2293,19 @@ function gifDrawRoad(g, w, h, t, theme) {
 function gifPetals(area, w, h, top, k, petal) {
     const sc = r => ({ x: r.x * k, y: r.y * k + top, w: r.w * k, h: r.h * k });
     const days = area.days.map(sc), frames = area.frames.map(sc), text = area.text.map(sc);
-    const size = Math.round(Math.max(18, w * 0.018));
+    const size = gifPetalSize(w);
     const left = Math.min(...days.map(r => r.x)), right = Math.max(...days.map(r => r.x + r.w));
     const dayTop = Math.min(...days.map(r => r.y)), dayBottom = Math.max(...days.map(r => r.y + r.h));
     const list = [];
-    // 左右のふち（上から下まで）、題のまわり、いちばん下の3か所に分けて散らす
+    // 題のまわりと、いちばん下の2か所に散らす（左右のはしには出さない）
     const add = (n, x0, x1, y0, y1, seed) => {
-        for (let i = 0; i < n; i++) list.push({ x: x0 + (x1 - x0) * ((i + 0.5) / n), y0: y0 - size, y1: y1 + size, p: (i * 0.618 + seed) % 1, s: size * (0.75 + (i * 0.37 + seed) % 1 * 0.5), turn: i % 2 ? 1 : -1 });
+        for (let i = 0; i < n; i++) list.push({ x: x0 + (x1 - x0) * ((i + 0.5) / n), y0: y0 - size, y1: y1 + size, p: (i * 0.618 + seed) % 1, s: size, turn: i % 2 ? 1 : -1 });
     };
-    const side = Math.max(5, Math.round((h - top) / (size * 7)));
-    add(side, left * 0.35, left * 0.65, top, h, 0.1);
-    add(side, right + (w - right) * 0.35, right + (w - right) * 0.65, top, h, 0.45);
     add(18, left, right, top, dayTop, 0.2);
     add(12, left, right, dayBottom, h, 0.7);
     const holes = [...days, ...frames].map(r => [Math.floor(r.x) - 1, Math.floor(r.y) - 1, Math.ceil(r.x + r.w) + 1, Math.ceil(r.y + r.h) + 1]);
     // 絵文字を回して描くのはおそいので、1回だけ絵にして使い回す
-    const S = Math.ceil(size * 1.25), stamp = document.createElement('canvas'); stamp.width = stamp.height = S * 2;
+    const S = size, stamp = document.createElement('canvas'); stamp.width = stamp.height = S * 2;
     const sg = stamp.getContext('2d', { willReadFrequently: true });
     sg.textAlign = 'center'; sg.textBaseline = 'middle'; sg.fillStyle = '#e57399'; sg.font = `${S}px sans-serif`; sg.fillText(petal, S, S);
     // 大きな画像を何度も読むととてもおそいので、花びらは小さな別の絵に並べて描き、1回だけ読む
@@ -2318,7 +2318,7 @@ function gifPetals(area, w, h, top, k, petal) {
             g.clearRect(0, 0, sheet.width, sheet.height);
             const spots = [];
             for (const f of list) {
-                const p = (t + f.p) % 1, x = f.x + Math.sin((p + f.p) * Math.PI * 2) * f.s * 0.5, y = f.y0 + (f.y1 - f.y0) * p;
+                const p = (t * GIF_FALLS + f.p) % 1, x = f.x + Math.sin((p + f.p) * Math.PI * 2) * f.s * 0.5, y = f.y0 + (f.y1 - f.y0) * p;
                 // 説明の字に近づくと、うすくなって消える
                 let alpha = 1;
                 for (const r of text) alpha = Math.min(alpha, Math.hypot(Math.max(r.x - x, 0, x - r.x - r.w), Math.max(r.y - y, 0, y - r.y - r.h)) / f.s - 0.8);
