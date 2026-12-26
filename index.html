@@ -2197,7 +2197,7 @@ function generateImagePreview() {
 const GIF_MAX_W = 2400, GIF_FRAMES = 160, GIF_DELAY = 20; // DELAY は 1/100 秒。160コマ × 0.2秒 = 32秒でひと回り。車は同じならびが2組なので、そのあいだに半分だけ進む（横切るのは64秒）
 const GIF_FALLS = 2; // そのあいだに、花びらや雪がふる回数（1回は 32 ÷ 2 = 16秒）
 const GIF_GRASS = 1.5; // ひつじの草の道があるときは、上の絵の高さをこの倍にする
-const gifPetalSize = w => Math.round(Math.max(13, w * 0.012)); // お正月の雪の大きさ（道の上も、表のまわりも同じ）
+const gifPetalSize = w => Math.round(Math.max(13, w * 0.012)); // 雪や花びらの大きさ（道の上も、表のまわりも同じ）
 let gifSource = null, gifArea = null, gifBlob = null, gifUrl = null, gifJob = 0, gifName = '';
 
 function gifReset(canvas, boxes) {
@@ -2250,17 +2250,35 @@ function gifBoxes(target) {
     return { days: get('.day-container'), frames: get('#finalViewTitle, #totalMemoDisplay, .grand-total'), text: get('#finalViewHeader > div:last-child > span') };
 }
 
-// 表示している日に合わせて、走るものと、ふってくるものを決める
+// 月ごとの飾り。falls はふってくるもの、walker は手前を歩くもの、spot は1匹だけが立ち止まる場所にあるもの
+// act は立ち止まってすること（食べる・見る・おどろく）。上の空と車は、どの月も同じ
+const GIF_MONTHS = {
+    1: { falls: ['❄️'], ground: '#a5d38a', walker: 'ひつじ', spot: '草', act: '食べる' },
+    2: { falls: ['豆'], ground: '#b9cf8e', walker: '鬼', spot: '豆の山', act: 'おどろく' },         // 節分
+    3: { falls: ['梅'], ground: '#b5d98f', walker: '🐥', spot: '🎎', act: '見る' },                 // ひな祭り
+    4: { falls: ['🌸'], ground: '#a5d38a', walker: '🐕', spot: '🍡', act: '食べる' },               // お花見
+    5: { falls: ['🍃'], ground: '#96cf7a', walker: '🐢', spot: '🎏', act: '見る' },                 // こいのぼり
+    6: { falls: ['💧'], ground: '#8fc48a', walker: '🐸', spot: 'あじさい', act: '見る', hop: true }, // 梅雨
+    7: { falls: ['⭐'], ground: '#6fa86a', walker: '🐄', spot: '🎋', act: '見る' },                 // 七夕
+    8: { falls: ['🌻'], ground: '#6fa86a', walker: '🐧', spot: '🍧', act: '食べる' }, // 夏
+    9: { falls: ['🌾'], ground: '#8fae6b', walker: '🐇', spot: '月見だんご', act: '見る', hop: true }, // お月見
+    10: { falls: ['🍁', '🌰'], ground: '#cdbb72', walker: '🐿️', spot: '🌰', act: '食べる' },        // 紅葉
+    11: { falls: ['🍂'], ground: '#d3b878', walker: '🦔', spot: '🍠', act: '食べる' },              // 落ち葉
+    12: { falls: ['❄️'], ground: '#dbe9f2', walker: '🦌', spot: '🎄', act: '見る' } // クリスマス
+};
+
+// 表示している日に合わせて、飾りを決める
 function gifTheme() {
     const keys = Array.from(document.querySelectorAll('.day-select-check:checked')).map(el => el.value).sort();
     const date = (keys[0] || '').split('_')[0];
     gifName = `配車表_${date || 'GIF'}.gif`;
-    const title = document.getElementById('finalViewTitle');
-    if (title && title.classList.contains('xmas-title')) return { cars: ['🚗', '🎅', '観光バス', '⛄', 'クリッパー'], fall: '❄️', sky: '#e3f2fd' };
-    if (title && title.classList.contains('newyear-title')) return { cars: ['🚗', '観光バス', '🚕', '白い車', '黄色いバス', 'クリッパー', '🚙', '🚌'], fall: '❄️', sky: '#fff8e1', scatter: true, sheep: 4 };
-    const m = Number(date.split('-')[1]) || 0;
-    const fall = m >= 3 && m <= 5 ? '🌸' : m >= 6 && m <= 8 ? '🌻' : m >= 9 && m <= 11 ? '🍁' : '❄️';
-    return { cars: ['🚗', '観光バス', '🚕', '白い車', '黄色いバス', 'クリッパー', '🚙', '🚌'], fall, sky: '#e3f2fd' };
+    const title = document.getElementById('finalViewTitle'), is = c => title && title.classList.contains(c);
+    const [, mm, dd] = date.split('-').map(Number);
+    let m = is('xmas-title') ? 12 : is('newyear-title') ? 1 : mm || new Date().getMonth() + 1;
+    if (m === 12 && !is('xmas-title') && dd > 25) m = 1; // クリスマスがすぎたら、冬の飾りにする
+    // クリスマスの日（12/23）だけは、前からあるサンタと雪だるまも走る
+    const cars = is('xmas-title') ? ['🚗', '🎅', '観光バス', '⛄', 'クリッパー'] : ['🚗', '観光バス', '🚕', '白い軽', '黄色いバス', 'クリッパー', '🚙'];
+    return { cars, sky: '#fff8e1', ...GIF_MONTHS[m], month: m, walkers: 4 };
 }
 
 // バスの色。body は車体、band は太い帯、line は細い線、n は窓の数（多いほど長い）
@@ -2268,11 +2286,12 @@ const GIF_BUS = {
     '観光バス': { body: '#ffffff', edge: '#7f1d1d', band: '#d32f2f', line: '#f59e0b', n: 5 },
     '黄色いバス': { body: '#ffd84d', edge: '#8a5a00', band: '#ef8f00', line: '#ffffff', n: 4 }
 };
+const GIF_CLIPPER = 0.8; // クリッパーの大きさ（ほかの車とくらべて）
 // 車の長さ。絵文字は機械によって形がちがうので、その場で幅を測る
 function gifCarLength(g, c, size) {
     if (GIF_BUS[c]) return (0.45 + GIF_BUS[c].n * 0.37) * size;
-    if (c === 'クリッパー') return 1.47 * size;
-    if (c === '白い車') return 1.55 * size;
+    if (c === 'クリッパー') return 1.47 * GIF_CLIPPER * size;
+    if (c === '白い軽') return 1.2 * size;
     g.font = `${size}px sans-serif`;
     const m = g.measureText(c);
     return m.actualBoundingBoxLeft + m.actualBoundingBoxRight || size;
@@ -2317,21 +2336,21 @@ function gifDrawClipper(g, x, y, s) {
     }
 }
 
-// 白い乗用車の絵。左向き。数字の意味はバスと同じ
-function gifDrawCar(g, x, y, s) {
-    const L = s * 1.5, H = s * 0.62, x0 = x - L / 2, y0 = y - H - s * 0.1, X = a => x0 + L * a, Y = b => y0 + H * b;
+// 白い軽自動車の絵（短くて、屋根が高い形）。左向き。数字の意味はバスと同じ
+function gifDrawKei(g, x, y, s) {
+    const L = s * 1.14, H = s * 0.76, x0 = x - L / 2, y0 = y - H - s * 0.1, X = a => x0 + L * a, Y = b => y0 + H * b;
     g.lineJoin = 'round'; g.lineWidth = Math.max(1.5, s * 0.05); g.strokeStyle = '#5b6470'; g.fillStyle = '#ffffff';
-    g.beginPath(); g.moveTo(X(0.01), Y(0.92)); g.lineTo(X(0), Y(0.6)); g.quadraticCurveTo(X(0.02), Y(0.45), X(0.24), Y(0.42)); // ボンネット
-    g.quadraticCurveTo(X(0.34), Y(0.02), X(0.45), Y(0)); g.lineTo(X(0.64), Y(0)); g.quadraticCurveTo(X(0.76), Y(0.04), X(0.85), Y(0.4)); // 屋根
-    g.quadraticCurveTo(X(0.99), Y(0.43), X(1), Y(0.58)); g.lineTo(X(0.99), Y(0.92)); g.closePath(); g.fill(); g.stroke();
+    g.beginPath(); g.moveTo(X(0.01), Y(0.94)); g.lineTo(X(0), Y(0.62)); g.quadraticCurveTo(X(0.01), Y(0.5), X(0.16), Y(0.47)); // 短いボンネット
+    g.lineTo(X(0.29), Y(0.07)); g.quadraticCurveTo(X(0.31), Y(0), X(0.4), Y(0)); g.lineTo(X(0.88), Y(0)); g.quadraticCurveTo(X(0.96), Y(0.01), X(0.97), Y(0.1)); // 高い屋根
+    g.lineTo(X(1), Y(0.55)); g.lineTo(X(0.99), Y(0.94)); g.closePath(); g.fill(); g.stroke();
     const part = (c, pts) => { g.fillStyle = c; g.beginPath(); pts.forEach(([a, b], i) => g[i ? 'lineTo' : 'moveTo'](X(a), Y(b))); g.closePath(); g.fill(); };
-    part('#3f6278', [[0.3, 0.42], [0.39, 0.12], [0.53, 0.12], [0.53, 0.42]]); part('#3f6278', [[0.57, 0.42], [0.57, 0.12], [0.67, 0.12], [0.78, 0.42]]); // 窓
-    part('#cfd6dd', [[0.01, 0.78], [0.99, 0.78], [0.99, 0.9], [0.01, 0.9]]); // 下のかげ
-    part('#9aa2ab', [[0.545, 0.44], [0.555, 0.44], [0.555, 0.78], [0.545, 0.78]]); // ドアの線
-    part('#fbc02d', [[0.01, 0.52], [0.08, 0.5], [0.08, 0.64], [0.01, 0.64]]); part('#d32f2f', [[0.94, 0.5], [0.99, 0.52], [0.99, 0.66], [0.94, 0.66]]); // ライト
-    for (const wx of [X(0.22), X(0.79)]) {
-        g.fillStyle = '#222222'; g.beginPath(); g.arc(wx, y - s * 0.15, s * 0.155, 0, Math.PI * 2); g.fill();
-        g.fillStyle = '#cccccc'; g.beginPath(); g.arc(wx, y - s * 0.15, s * 0.07, 0, Math.PI * 2); g.fill();
+    part('#3f6278', [[0.23, 0.46], [0.33, 0.12], [0.55, 0.12], [0.55, 0.46]]); part('#3f6278', [[0.6, 0.46], [0.6, 0.12], [0.9, 0.12], [0.92, 0.46]]); // 窓
+    part('#cfd6dd', [[0.01, 0.8], [0.99, 0.8], [0.99, 0.92], [0.01, 0.92]]); // 下のかげ
+    part('#9aa2ab', [[0.568, 0.48], [0.582, 0.48], [0.582, 0.8], [0.568, 0.8]]); // ドアの線
+    part('#fbc02d', [[0.015, 0.56], [0.1, 0.53], [0.1, 0.67], [0.015, 0.68]]); part('#d32f2f', [[0.93, 0.5], [0.985, 0.5], [0.99, 0.68], [0.93, 0.68]]); // ライト
+    for (const wx of [X(0.2), X(0.8)]) {
+        g.fillStyle = '#222222'; g.beginPath(); g.arc(wx, y - s * 0.13, s * 0.135, 0, Math.PI * 2); g.fill();
+        g.fillStyle = '#cccccc'; g.beginPath(); g.arc(wx, y - s * 0.13, s * 0.06, 0, Math.PI * 2); g.fill();
     }
 }
 
@@ -2354,24 +2373,92 @@ function gifDrawSheep(g, x, y, s, step, eat = 0, run = false, chew = 0) {
     ball('#ffffff', -0.48 + hx, -0.12 + nod, 0.035); ball('#1b1b1b', -0.49 + hx, -0.12 + nod, 0.02); // 目
 }
 
+// 絵文字を、足（いちばん下）を y に合わせて描く
+function gifStand(g, c, x, y, size) {
+    g.font = `${Math.round(size)}px sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#000';
+    g.fillText(c, x, y - (g.measureText(c).actualBoundingBoxDescent || size * 0.5));
+}
+
+// 歩くもの。数字の意味は、ひつじと同じ。act は立ち止まってすること
+function gifDrawWalker(g, theme, x, y, s, step, on = 0, run = false, chew = 0) {
+    const act = theme.act;
+    if (theme.walker === 'ひつじ') { gifDrawSheep(g, x, y, s, step, on, run, chew); return; }
+    const a = step * Math.PI * 2, beat = Math.sin(chew * Math.PI * 2);
+    const lift = Math.abs(Math.sin(a / 2)) * s * (theme.hop ? (run ? 0.4 : 0.26) : run ? 0.1 : 0.04);
+    let turn = Math.sin(a) * (theme.hop ? 0.05 : run ? 0.13 : 0.06), dx = 0;
+    if (on) turn = act === '食べる' ? on * (-0.22 + beat * 0.07) : act === '見る' ? on * beat * 0.07 : 0;
+    if (on && act === 'おどろく') dx = beat * s * 0.05 * on;
+    g.save(); g.translate(x + dx, y - lift); g.rotate(turn);
+    if (theme.walker === '鬼') {
+        g.lineCap = 'round'; g.lineWidth = s * 0.1; g.strokeStyle = '#c62828';
+        for (const [lx, ph] of [[-0.09, 0], [0.09, Math.PI]]) { g.beginPath(); g.moveTo(lx * s, -s * 0.2); g.lineTo((lx + (on ? 0 : Math.sin(a + ph) * 0.1)) * s, -s * 0.05); g.stroke(); } // 足
+        const up = on ? -0.55 : run ? -0.45 : -0.2; // おどろくと、うでを上げる
+        for (const d of [-1, 1]) { g.beginPath(); g.moveTo(d * s * 0.14, -s * 0.36); g.lineTo(d * s * 0.32, s * (up + (on ? beat * 0.05 * d : 0))); g.stroke(); }
+        g.fillStyle = '#e53935'; g.beginPath(); g.ellipse(0, -s * 0.32, s * 0.19, s * 0.18, 0, 0, Math.PI * 2); g.fill(); // 体
+        g.fillStyle = '#fdd835'; g.fillRect(-s * 0.18, -s * 0.28, s * 0.36, s * 0.13); // とらのパンツ
+        g.fillStyle = '#4e342e'; for (const q of [-0.12, -0.01, 0.1]) g.fillRect(q * s, -s * 0.28, s * 0.035, s * 0.08);
+        gifStand(g, '👹', 0, -s * 0.4, s * 0.62);
+    } else if (theme.walker === '🐸') { // 顔だけの絵文字なので、体と足をつける
+        g.fillStyle = '#3f9d52'; for (const d of [-1, 1]) { g.beginPath(); g.ellipse(d * s * 0.27, -s * 0.09, s * 0.17, s * 0.08, d * -0.3, 0, Math.PI * 2); g.fill(); }
+        g.fillStyle = '#58bd62'; g.beginPath(); g.ellipse(0, -s * 0.2, s * 0.29, s * 0.2, 0, 0, Math.PI * 2); g.fill();
+        g.fillStyle = '#e6f5c9'; g.beginPath(); g.ellipse(0, -s * 0.16, s * 0.17, s * 0.13, 0, 0, Math.PI * 2); g.fill();
+        gifStand(g, '🐸', 0, -s * 0.28, s * 0.62);
+    } else gifStand(g, theme.walker, 0, 0, s);
+    g.restore();
+}
+
+// ふってくるもの（真ん中が x, y）。豆と梅は絵文字がないので描く
+function gifDrawFall(g, c, x, y, size) {
+    if (c === '豆') {
+        g.fillStyle = '#a9743a'; g.beginPath(); g.ellipse(x, y, size * 0.33, size * 0.27, 0.5, 0, Math.PI * 2); g.fill();
+        g.fillStyle = '#e8c283'; g.beginPath(); g.ellipse(x, y, size * 0.27, size * 0.21, 0.5, 0, Math.PI * 2); g.fill();
+        g.fillStyle = '#8a5a2b'; g.beginPath(); g.ellipse(x + size * 0.1, y + size * 0.05, size * 0.08, size * 0.03, 0.5, 0, Math.PI * 2); g.fill();
+    } else if (c === '梅') {
+        for (const [col, rr] of [['#c2185b', 0.2], ['#f06292', 0.165]]) for (let i = 0; i < 5; i++) { const q = (i / 5 - 0.25) * Math.PI * 2; g.fillStyle = col; g.beginPath(); g.arc(x + Math.cos(q) * size * 0.23, y + Math.sin(q) * size * 0.23, size * rr, 0, Math.PI * 2); g.fill(); }
+        g.fillStyle = '#ffe082'; g.beginPath(); g.arc(x, y, size * 0.11, 0, Math.PI * 2); g.fill();
+    } else { g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#e57399'; g.font = `${size}px sans-serif`; g.fillText(c, x, y); }
+}
+
+// 立ち止まる場所にあるもの。left は 0〜1 で、食べものののこり
+function gifDrawSpot(g, theme, x, y, s, left) {
+    if (theme.spot === '草') {
+        g.strokeStyle = '#4c8a35'; g.lineWidth = Math.max(1.5, s * 0.05); g.lineCap = 'round';
+        for (const d of [-0.16, -0.08, 0, 0.08, 0.16]) { g.beginPath(); g.moveTo(x + d * s * 0.6, y); g.lineTo(x + d * s, y - s * (0.35 + 0.65 * left) * (0.3 - Math.abs(d) * 0.7)); g.stroke(); }
+    } else if (theme.spot === '豆の山') {
+        for (const [dx, dy] of [[-0.2, 0.06], [-0.07, 0.06], [0.07, 0.06], [0.2, 0.06], [-0.13, 0.15], [0, 0.15], [0.13, 0.15], [-0.06, 0.24], [0.06, 0.24]]) gifDrawFall(g, '豆', x + dx * s, y - dy * s, s * 0.27);
+    } else if (theme.spot === '月見だんご') {
+        g.fillStyle = '#c98f4e'; g.fillRect(x - s * 0.34, y - s * 0.3, s * 0.68, s * 0.08); // 台
+        g.fillStyle = '#e0ac6b'; g.fillRect(x - s * 0.24, y - s * 0.22, s * 0.48, s * 0.22);
+        g.fillStyle = '#9c6a33'; g.beginPath(); g.arc(x, y - s * 0.11, s * 0.06, 0, Math.PI * 2); g.fill();
+        g.strokeStyle = '#b9b2a0'; g.lineWidth = Math.max(1, s * 0.03); g.fillStyle = '#fffdf5';
+        for (const [dx, dy] of [[-0.2, 0.4], [0, 0.4], [0.2, 0.4], [-0.1, 0.57], [0.1, 0.57], [0, 0.74]]) { g.beginPath(); g.arc(x + dx * s, y - dy * s, s * 0.105, 0, Math.PI * 2); g.fill(); g.stroke(); }
+    } else if (theme.spot === 'あじさい') {
+        g.fillStyle = '#3f7d3a'; for (const d of [-1, 1]) { g.beginPath(); g.ellipse(x + d * s * 0.26, y - s * 0.16, s * 0.24, s * 0.12, d * 0.5, 0, Math.PI * 2); g.fill(); }
+        [['#7e57c2', -0.2, 0.42], ['#5c8ee6', 0.2, 0.44], ['#b388eb', 0, 0.68]].forEach(([c, dx, dy]) => {
+            g.fillStyle = c; g.beginPath(); g.arc(x + dx * s, y - dy * s, s * 0.23, 0, Math.PI * 2); g.fill();
+            g.fillStyle = '#ffffffaa'; for (let i = 0; i < 6; i++) { const q = i * Math.PI / 3; g.beginPath(); g.arc(x + (dx + Math.cos(q) * 0.13) * s, y - (dy + Math.sin(q) * 0.13) * s, s * 0.035, 0, Math.PI * 2); g.fill(); }
+        });
+    } else gifStand(g, theme.spot, x, y, s * (theme.act === '食べる' ? 0.36 + 0.36 * left : 1));
+}
+
 // 道の絵を1コマ描く。t は 0〜1 で、1 で最初の絵にもどる
 function gifDrawRoad(g, w, fullH, t, theme) {
-    const h = theme.sheep ? Math.round(fullH / GIF_GRASS) : fullH; // 空と車の道の高さ。のこりは、ひつじの草の道
+    const h = Math.round(fullH / GIF_GRASS); // 空と車の道の高さ。のこりは、手前の草の道
     g.fillStyle = theme.sky; g.fillRect(0, 0, w, h);
     const roadY = Math.round(h * 0.76);
     g.textAlign = 'center'; g.textBaseline = 'middle';
     const n = Math.max(6, Math.round(w / h));
-    const fs = theme.scatter ? gifPetalSize(w) : Math.round(h * 0.2);
-    g.font = `${fs}px sans-serif`; g.fillStyle = '#e57399';
+    const fs = gifPetalSize(w);
     for (let i = 0; i < n; i++) {
         const p = (t * GIF_FALLS + (i * 0.618) % 1) % 1;
-        g.fillText(theme.fall, (i + 0.5) * w / n + Math.sin((p + i * 0.3) * Math.PI * 2) * h * 0.15, p * (h + fs * 2) - fs);
+        gifDrawFall(g, theme.falls[i % theme.falls.length], (i + 0.5) * w / n + Math.sin((p + i * 0.3) * Math.PI * 2) * h * 0.15, p * (h + fs * 2) - fs, fs);
     }
-    const size = Math.round(h * (theme.cars.length > 6 ? 0.5 : 0.56)); // 車が多い日は、少し小さくする
+    const size = Math.round(h * (theme.cars.length > 6 ? 0.46 : 0.56)); // 車が多い日は、少し小さくする
     g.fillStyle = '#6b7280'; g.fillRect(0, roadY, w, h - roadY);
     g.fillStyle = '#ffffff';
     const dash = w / 24, lineH = Math.max(2, Math.round(h * 0.04)), lineY = Math.round(roadY + (h - roadY) * 0.5);
     for (let i = 0; i < 24; i++) g.fillRect(Math.round(i * dash), lineY, Math.round(dash * 0.5), lineH);
+    g.textAlign = 'center'; g.textBaseline = 'middle';
     // 車の絵文字は左を向いているので、右から左へ走らせる
     const span = w + size * 3;
     const kinds = theme.cars.length, lens = theme.cars.map(c => gifCarLength(g, c, size));
@@ -2381,31 +2468,29 @@ function gifDrawRoad(g, w, fullH, t, theme) {
         const x = (((mids[i % kinds] + Math.floor(i / kinds) - t) / 2 % 1) + 1) % 1 * span - size * 1.5;
         const bob = Math.abs(Math.sin((t * 40 + i % kinds * 0.37) * Math.PI)) * h * 0.05;
         if (GIF_BUS[c]) { gifDrawBus(g, x, roadY + size * 0.18 - bob, size, GIF_BUS[c]); return; }
-        if (c === '白い車') { gifDrawCar(g, x, roadY + size * 0.18 - bob, size); return; }
-        if (c === 'クリッパー') { gifDrawClipper(g, x, roadY + size * 0.18 - bob, size); return; }
+        if (c === '白い軽') { gifDrawKei(g, x, roadY + size * 0.18 - bob, size); return; }
+        if (c === 'クリッパー') { gifDrawClipper(g, x, roadY + size * 0.18 - bob, size * GIF_CLIPPER); return; }
         g.font = `${size}px sans-serif`; g.fillStyle = '#000';
         g.fillText(c, x, roadY - size * 0.32 - bob);
     });
-    if (theme.sheep) { // ひつじは手前の草の道を、車よりゆっくり歩く。2つ先のひつじの所まで進むと、ひと回り
-        g.fillStyle = '#a5d38a'; g.fillRect(0, h, w, fullH - h);
-        g.fillStyle = '#7fb765'; g.fillRect(0, h, w, Math.max(2, Math.round(h * 0.03)));
-        const ss = (fullH - h) * 0.85; // ひつじの大きさ
-        const foot = fullH - (fullH - h) * 0.08, place = (i, p) => (((i + 0.5 - 2 * p) / theme.sheep % 1) + 1) % 1 * (w + ss * 2) - ss;
-        // 草を食べるのは、いつも同じ1か所で1匹だけ（次のひつじは食べずに通りすぎる）。stop で食べ始めて、go から小走りして、back で元の間隔にもどる
-        const eater = 1, stop = 0.05, go = 0.3, back = 0.55; // 左から3分の1くらいの所
-        const tuft = (tx, k) => { g.strokeStyle = '#4c8a35'; g.lineWidth = Math.max(1.5, ss * 0.05); g.lineCap = 'round'; for (const d of [-0.16, -0.08, 0, 0.08, 0.16]) { g.beginPath(); g.moveTo(tx + d * ss * 0.6, foot); g.lineTo(tx + d * ss, foot - ss * k * (0.3 - Math.abs(d) * 0.7)); g.stroke(); } };
-        const eaten = Math.max(0, Math.min(1, (t - stop) / (go - stop))); // 食べた分だけ草が短くなる。あとでまたのびる
-        tuft(place(eater, stop) - ss * 0.56, 1 - 0.65 * (t > back ? 1 - (t - back) / (1 - back) : eaten));
-        for (let i = 0; i < theme.sheep; i++) {
-            if (i !== eater || t <= stop || t >= back) gifDrawSheep(g, place(i, t), foot, ss, t * 28); // 28歩。1回りで整数にする
-            else if (t < go) gifDrawSheep(g, place(i, stop), foot, ss, 0, Math.min(1, (t - stop) / 0.03, (go - t) / 0.03), false, t * 40);
-            else { const u = (t - go) / (back - go); gifDrawSheep(g, place(i, stop + (back - stop) * u), foot, ss, u * 8, 0, true); }
-        }
+    // 動物は手前の草の道を歩く。2つ先の動物の所まで進むと、ひと回り
+    g.fillStyle = theme.ground; g.fillRect(0, h, w, fullH - h);
+    g.fillStyle = 'rgba(0, 60, 0, 0.18)'; g.fillRect(0, h, w, Math.max(2, Math.round(h * 0.03)));
+    const ss = (fullH - h) * 0.85; // 動物の大きさ
+    const foot = fullH - (fullH - h) * 0.08, place = (i, p) => (((i + 0.5 - 2 * p) / theme.walkers % 1) + 1) % 1 * (w + ss * 2) - ss;
+    // 立ち止まるのは、いつも同じ1か所で1匹だけ（次の1匹は通りすぎる）。stop で止まって、go から小走りして、back で元の間隔にもどる
+    const stopper = 1, stop = 0.05, go = 0.3, back = 0.55; // 左から3分の1くらいの所
+    const eaten = Math.max(0, Math.min(1, (t - stop) / (go - stop))); // 食べた分だけへる。あとでまたふえる
+    gifDrawSpot(g, theme, place(stopper, stop) - ss * (theme.walker === 'ひつじ' ? 0.56 : theme.act === '食べる' ? 0.82 : 1.12), foot, ss, t > back ? (t - back) / (1 - back) : 1 - eaten);
+    for (let i = 0; i < theme.walkers; i++) {
+        if (i !== stopper || t <= stop || t >= back) gifDrawWalker(g, theme, place(i, t), foot, ss, t * 28); // 28歩。1回りで整数にする
+        else if (t < go) gifDrawWalker(g, theme, place(i, stop), foot, ss, 0, Math.min(1, (t - stop) / 0.03, (go - t) / 0.03), false, t * 40);
+        else { const u = (t - go) / (back - go); gifDrawWalker(g, theme, place(i, stop + (back - stop) * u), foot, ss, u * 8, 0, true); }
     }
 }
 
 // 枠の外の白い所に舞う花びら。t は 0〜1 で、1 で最初の場所にもどる
-function gifPetals(area, w, h, top, k, petal) {
+function gifPetals(area, w, h, top, k, falls) {
     const sc = r => ({ x: r.x * k, y: r.y * k + top, w: r.w * k, h: r.h * k });
     const days = area.days.map(sc), frames = area.frames.map(sc), text = area.text.map(sc);
     const size = gifPetalSize(w);
@@ -2414,15 +2499,17 @@ function gifPetals(area, w, h, top, k, petal) {
     const list = [];
     // 題のまわりと、いちばん下の2か所に散らす（左右のはしには出さない）
     const add = (n, x0, x1, y0, y1, seed) => {
-        for (let i = 0; i < n; i++) list.push({ x: x0 + (x1 - x0) * ((i + 0.5) / n), y0: y0 - size, y1: y1 + size, p: (i * 0.618 + seed) % 1, s: size, turn: i % 2 ? 1 : -1 });
+        for (let i = 0; i < n; i++) list.push({ x: x0 + (x1 - x0) * ((i + 0.5) / n), y0: y0 - size, y1: y1 + size, p: (i * 0.618 + seed) % 1, s: size, n: i, turn: falls[0] === '💧' ? 0 : i % 2 ? 1 : -1 }); // 雨つぶは回さない
     };
     add(18, left, right, top, dayTop, 0.2);
     add(12, left, right, dayBottom, h, 0.7);
     const holes = [...days, ...frames].map(r => [Math.floor(r.x) - 1, Math.floor(r.y) - 1, Math.ceil(r.x + r.w) + 1, Math.ceil(r.y + r.h) + 1]);
     // 絵文字を回して描くのはおそいので、1回だけ絵にして使い回す
-    const S = size, stamp = document.createElement('canvas'); stamp.width = stamp.height = S * 2;
-    const sg = stamp.getContext('2d', { willReadFrequently: true });
-    sg.textAlign = 'center'; sg.textBaseline = 'middle'; sg.fillStyle = '#e57399'; sg.font = `${S}px sans-serif`; sg.fillText(petal, S, S);
+    const S = size, stamps = falls.map(c => {
+        const stamp = document.createElement('canvas'); stamp.width = stamp.height = S * 2;
+        gifDrawFall(stamp.getContext('2d', { willReadFrequently: true }), c, S, S, S);
+        return stamp;
+    });
     // 大きな画像を何度も読むととてもおそいので、花びらは小さな別の絵に並べて描き、1回だけ読む
     const half = S + 2, cell = half * 2, cols = 8;
     const sheet = document.createElement('canvas'); sheet.width = cell * cols; sheet.height = cell * Math.ceil(list.length / cols);
@@ -2440,7 +2527,7 @@ function gifPetals(area, w, h, top, k, petal) {
                 if (alpha <= 0.05) continue;
                 const n = spots.length, sx = n % cols * cell, sy = Math.floor(n / cols) * cell, ix = Math.floor(x), iy = Math.floor(y);
                 g.save(); g.globalAlpha = alpha; g.translate(sx + half + x - ix, sy + half + y - iy); g.rotate(f.turn * p * Math.PI * 2);
-                g.drawImage(stamp, -f.s, -f.s, f.s * 2, f.s * 2); g.restore();
+                g.drawImage(stamps[f.n % stamps.length], -f.s, -f.s, f.s * 2, f.s * 2); g.restore();
                 const x0 = ix - half, y0 = iy - half;
                 spots.push({ sx, sy, x0, y0, xa: Math.max(0, x0), ya: Math.max(top, y0), xb: Math.min(w, x0 + cell), yb: Math.min(h, y0 + cell), near: holes.filter(r => r[0] < x0 + cell && r[2] > x0 && r[1] < y0 + cell && r[3] > y0) });
             }
@@ -2465,7 +2552,7 @@ async function gifMake(src, area, theme, onProgress, stopped) {
     await rest();
     const k = Math.min(1, GIF_MAX_W / src.width);
     const w = Math.round(src.width * k), bodyH = Math.round(src.height * k);
-    const roadH = Math.round(Math.max(48, Math.min(170, w * 0.06)) * (theme.sheep ? GIF_GRASS : 1));
+    const roadH = Math.round(Math.max(48, Math.min(170, w * 0.06)) * GIF_GRASS);
     const h = bodyH + roadH;
     const newCtx = (cw, ch) => { const c = document.createElement('canvas'); c.width = cw; c.height = ch; return c.getContext('2d', { willReadFrequently: true }); };
     const full = newCtx(w, h);
@@ -2476,9 +2563,12 @@ async function gifMake(src, area, theme, onProgress, stopped) {
     gifDrawRoad(road, w, roadH, 0, theme);
     full.drawImage(road.canvas, 0, 0);
     const first = full.getImageData(0, 0, w, h).data;
-    const petals = theme.scatter && area && area.days.length ? gifPetals(area, w, h, roadH, k * 2, theme.fall) : null; // 画像は画面の2倍の大きさ
+    const petals = area && area.days.length ? gifPetals(area, w, h, roadH, k * 2, theme.falls) : null; // 画像は画面の2倍の大きさ
     let cur = petals ? petals.at(0) : null;
-    const groups = [[first.subarray(w * roadH * 4), 128], [first.subarray(0, w * roadH * 4), petals ? 86 : 126]];
+    // 道の色は、時間をずらした4コマからえらぶ（始めのコマにない色も入れる）
+    const roads = new Uint8ClampedArray(w * roadH * 16);
+    [0, 0.27, 0.52, 0.77].forEach((t, i) => { gifDrawRoad(road, w, roadH, t, theme); roads.set(road.getImageData(0, 0, w, roadH).data, w * roadH * 4 * i); });
+    const groups = [[first.subarray(w * roadH * 4), 128], [roads, petals ? 86 : 126]];
     if (petals) { // 白い所に重なった花びらの色も入れる
         const d = cur.data.slice();
         for (let i = 0; i < d.length; i += 4) for (let n = 0; n < 3; n++) d[i + n] = d[i + n] * d[i + 3] / 255 + 255 - d[i + 3];
