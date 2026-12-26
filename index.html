@@ -500,8 +500,9 @@
 <!-- ===== ここまで キャラクターの自己紹介 ===== -->
 
 <div id="imageModal" class="modal-overlay">
-    <p style="color:white; margin-bottom:10px; font-size:0.9rem; font-weight:bold;">画像を長押しして保存</p>
-    <img id="previewImg" src="" style="max-width: 95%; max-height: 75%; border: 3px solid white;">
+    <p id="previewMsg" style="color:white; margin-bottom:10px; font-size:0.9rem; font-weight:bold; text-align:center;">画像を長押しして保存</p>
+    <img id="previewImg" src="" style="max-width: 95%; max-height: 68%; border: 3px solid white;">
+    <button id="gifBtn" type="button" onclick="gifButton()" style="flex:none; margin-top:15px; width:90%; max-width:320px; background:#ff9500; color:white; border:none; border-radius:8px; padding:12px; font-weight:bold; font-size:0.95rem;">🎞 GIF（動く画像）で保存</button>
     <button class="prev-btn" onclick="closeModal('imageModal')" style="margin-top:15px; width: 100px; flex: none; padding: 8px;">とじる</button>
 </div>
 
@@ -2086,6 +2087,7 @@ function openDeleteModal(selectId) {
 }
 function closeModal(id) {
     playSound('click'); document.getElementById(id).style.display = 'none';
+    if (id === 'imageModal') gifReset(null);
     if (id === 'imageModal' && document.getElementById('step5').classList.contains('active')) {
         try { updateFinalView(); } catch(e) {}
     }
@@ -2180,13 +2182,200 @@ function generateImagePreview() {
         }
         html2canvas(target, h2cOpts).then(canvas => {
             restoreLayout();
-            document.getElementById('loadingModal').style.display = 'none'; playSound('magic'); document.getElementById('previewImg').src = canvas.toDataURL('image/png'); document.getElementById('imageModal').style.display = 'flex';
+            document.getElementById('loadingModal').style.display = 'none'; playSound('magic'); gifReset(canvas); document.getElementById('previewImg').src = canvas.toDataURL('image/png'); document.getElementById('imageModal').style.display = 'flex';
         }).catch(error => {
             console.error("html2canvas error:", error);
             restoreLayout();
             document.getElementById('loadingModal').style.display = 'none'; playSound('delete'); setTimeout(() => alert("画像の作成に失敗しました。原因: " + error.message), 50);
         });
     }, 100);
+}
+
+// ===== GIF（動く画像）で保存 =====
+// できあがった配車表の画像の上に細い「道」を足し、そこを車が走る。表の字は動かさない。
+// 2コマ目からは道のところだけを入れるので、ファイルが軽い。
+const GIF_MAX_W = 2400, GIF_FRAMES = 40, GIF_DELAY = 10; // DELAY は 1/100 秒
+let gifSource = null, gifBlob = null, gifUrl = null, gifJob = 0, gifName = '';
+
+function gifReset(canvas) {
+    gifJob++; gifSource = canvas; gifBlob = null;
+    if (gifUrl) { URL.revokeObjectURL(gifUrl); gifUrl = null; }
+    const b = document.getElementById('gifBtn');
+    b.disabled = false; b.textContent = '🎞 GIF（動く画像）で保存';
+    document.getElementById('previewMsg').textContent = '画像を長押しして保存';
+}
+
+async function gifButton() {
+    if (gifBlob) { await gifSave(); return; }
+    if (!gifSource) return;
+    playSound('click');
+    const job = gifJob, b = document.getElementById('gifBtn');
+    b.disabled = true; b.textContent = '⏳ GIF を作っています... 0%';
+    try {
+        const blob = await gifMake(gifSource, gifTheme(), p => { if (job === gifJob) b.textContent = `⏳ GIF を作っています... ${p}%`; }, () => job !== gifJob);
+        if (!blob || job !== gifJob) return; // 途中で閉じた
+        gifBlob = blob; gifUrl = URL.createObjectURL(blob);
+        document.getElementById('previewImg').src = gifUrl;
+        document.getElementById('previewMsg').textContent = 'GIF ができました。下のボタンで保存';
+        b.disabled = false; b.textContent = '📥 この GIF を保存する';
+        playSound('magic');
+    } catch (e) {
+        if (job !== gifJob) return;
+        console.error('gif error:', e);
+        b.disabled = false; b.textContent = '🎞 GIF（動く画像）で保存';
+        playSound('delete'); setTimeout(() => alert('GIF の作成に失敗しました。原因: ' + e.message), 50);
+    }
+}
+
+// スマホは共有の画面（「画像を保存」や LINE）、パソコンはダウンロード
+async function gifSave() {
+    playSound('click');
+    const file = new File([gifBlob], gifName, { type: 'image/gif' });
+    if (matchMedia('(pointer: coarse)').matches && navigator.canShare && navigator.canShare({ files: [file] })) {
+        try { await navigator.share({ files: [file] }); return; }
+        catch (e) { if (e.name === 'AbortError') return; }
+    }
+    const a = document.createElement('a'); a.href = gifUrl; a.download = gifName;
+    document.body.appendChild(a); a.click(); a.remove();
+}
+
+// 表示している日に合わせて、走るものと、ふってくるものを決める
+function gifTheme() {
+    const keys = Array.from(document.querySelectorAll('.day-select-check:checked')).map(el => el.value).sort();
+    const date = (keys[0] || '').split('_')[0];
+    gifName = `配車表_${date || 'GIF'}.gif`;
+    const title = document.getElementById('finalViewTitle');
+    if (title && title.classList.contains('xmas-title')) return { cars: ['🚗', '🎅', '🚙', '🎁', '🚌', '⛄'], fall: '❄️', sky: '#e3f2fd' };
+    if (title && title.classList.contains('newyear-title')) return { cars: ['🚗', '🐑', '🚙', '🎍', '🚌', '🐑'], fall: '🌸', sky: '#fff8e1' };
+    const m = Number(date.split('-')[1]) || 0;
+    const fall = m >= 3 && m <= 5 ? '🌸' : m >= 6 && m <= 8 ? '🌻' : m >= 9 && m <= 11 ? '🍁' : '❄️';
+    return { cars: ['🚗', '🚙', '🚌', '🚕', '🚐'], fall, sky: '#e3f2fd' };
+}
+
+// 道の絵を1コマ描く。t は 0〜1 で、1 で最初の絵にもどる
+function gifDrawRoad(g, w, h, t, theme) {
+    g.fillStyle = theme.sky; g.fillRect(0, 0, w, h);
+    const roadY = Math.round(h * 0.76);
+    g.textAlign = 'center'; g.textBaseline = 'middle';
+    const n = Math.max(6, Math.round(w / h));
+    g.font = `${Math.round(h * 0.2)}px sans-serif`; g.fillStyle = '#e57399';
+    for (let i = 0; i < n; i++) {
+        const p = (t + (i * 0.618) % 1) % 1;
+        g.fillText(theme.fall, (i + 0.5) * w / n + Math.sin((p + i * 0.3) * Math.PI * 2) * h * 0.15, p * h * 1.3 - h * 0.15);
+    }
+    g.fillStyle = '#6b7280'; g.fillRect(0, roadY, w, h - roadY);
+    g.fillStyle = '#ffffff';
+    const dash = w / 24, lineH = Math.max(2, Math.round(h * 0.04)), lineY = Math.round(roadY + (h - roadY) * 0.5);
+    for (let i = 0; i < 24; i++) g.fillRect(Math.round(i * dash), lineY, Math.round(dash * 0.5), lineH);
+    // 車の絵文字は左を向いているので、右から左へ走らせる
+    const size = Math.round(h * 0.56), span = w + size * 1.4;
+    g.font = `${size}px sans-serif`; g.fillStyle = '#000';
+    theme.cars.forEach((c, i) => {
+        const x = (((i / theme.cars.length - t) % 1) + 1) % 1 * span - size * 0.7;
+        const bob = Math.abs(Math.sin((t * 10 + i * 0.37) * Math.PI)) * h * 0.05;
+        g.fillText(c, x, roadY - size * 0.32 - bob);
+    });
+}
+
+async function gifMake(src, theme, onProgress, stopped) {
+    const rest = () => new Promise(r => setTimeout(r, 0));
+    await rest();
+    const k = Math.min(1, GIF_MAX_W / src.width);
+    const w = Math.round(src.width * k), bodyH = Math.round(src.height * k);
+    const roadH = Math.max(48, Math.min(170, Math.round(w * 0.06)));
+    const h = bodyH + roadH;
+    const newCtx = (cw, ch) => { const c = document.createElement('canvas'); c.width = cw; c.height = ch; return c.getContext('2d', { willReadFrequently: true }); };
+    const full = newCtx(w, h);
+    full.fillStyle = '#fff'; full.fillRect(0, 0, w, h);
+    full.imageSmoothingQuality = 'high';
+    full.drawImage(src, 0, roadH, w, bodyH);
+    const road = newCtx(w, roadH);
+    gifDrawRoad(road, w, roadH, 0, theme);
+    full.drawImage(road.canvas, 0, 0);
+    const first = full.getImageData(0, 0, w, h).data;
+    const pal = gifPalette([[first.subarray(w * roadH * 4), 128], [first.subarray(0, w * roadH * 4), 127]]);
+
+    const parts = [];
+    const u16 = v => [v & 255, v >> 8];
+    parts.push(new Uint8Array([71, 73, 70, 56, 57, 97, ...u16(w), ...u16(h), 0xF7, 0, 0]), pal.bytes);
+    parts.push(new Uint8Array([0x21, 0xFF, 11, ...Array.from('NETSCAPE2.0', c => c.charCodeAt(0)), 3, 1, 0, 0, 0])); // ずっとくり返す
+    for (let f = 0; f < GIF_FRAMES; f++) {
+        let data = first, fh = h;
+        if (f > 0) {
+            gifDrawRoad(road, w, roadH, f / GIF_FRAMES, theme);
+            data = road.getImageData(0, 0, w, roadH).data; fh = roadH;
+        }
+        parts.push(new Uint8Array([0x21, 0xF9, 4, 4, ...u16(GIF_DELAY), 0, 0, 0x2C, 0, 0, 0, 0, ...u16(w), ...u16(fh), 0, 8]));
+        parts.push(gifLzw(pal.map(data)));
+        onProgress(Math.round((f + 1) / GIF_FRAMES * 100));
+        await rest();
+        if (stopped()) return null;
+    }
+    parts.push(new Uint8Array([0x3B]));
+    return new Blob(parts, { type: 'image/gif' });
+}
+
+// よく使われている色から 256 色をえらぶ。groups は [絵のデータ, えらぶ数] のならび
+function gifPalette(groups) {
+    const colors = [[255, 255, 255]], used = new Set([32767]);
+    const near = new Int16Array(32768).fill(-1); near[32767] = 0; // えらんだ色は、かならず自分の色になる
+    const bin = (r, g, b) => (r >> 3) << 10 | (g >> 3) << 5 | b >> 3;
+    for (const [d, max] of groups) {
+        const cnt = new Float64Array(32768), R = new Float64Array(32768), G = new Float64Array(32768), B = new Float64Array(32768);
+        for (let i = 0; i < d.length; i += 4) { const c = bin(d[i], d[i + 1], d[i + 2]); cnt[c]++; R[c] += d[i]; G[c] += d[i + 1]; B[c] += d[i + 2]; }
+        const order = []; for (let c = 0; c < 32768; c++) if (cnt[c] && !used.has(c)) order.push(c);
+        order.sort((a, b) => cnt[b] - cnt[a]);
+        for (const c of order.slice(0, max)) { used.add(c); near[c] = colors.length; colors.push([Math.round(R[c] / cnt[c]), Math.round(G[c] / cnt[c]), Math.round(B[c] / cnt[c])]); }
+    }
+    const bytes = new Uint8Array(768); colors.forEach((c, i) => bytes.set(c, i * 3));
+    const map = d => {
+        const out = new Uint8Array(d.length / 4);
+        for (let i = 0, j = 0; i < d.length; i += 4, j++) {
+            const r = d[i], g = d[i + 1], b = d[i + 2], c = bin(r, g, b);
+            if (near[c] < 0) {
+                let best = 1e9;
+                for (let n = 0; n < colors.length; n++) {
+                    const p = colors[n], e = (p[0] - r) ** 2 * 3 + (p[1] - g) ** 2 * 6 + (p[2] - b) ** 2;
+                    if (e < best) { best = e; near[c] = n; }
+                }
+            }
+            out[j] = near[c];
+        }
+        return out;
+    };
+    return { bytes, map };
+}
+
+// GIF の決まりのちぢめ方（LZW）。255 バイトずつに区切って返す
+function gifLzw(px) {
+    const CLEAR = 256, END = 257;
+    const table = new Uint16Array(4096 * 256);
+    let out = new Uint8Array(65536), pos = 1, start = 0, acc = 0, bits = 0, size = 9, next = 258;
+    const byte = v => {
+        if (pos + 2 > out.length) { const o = new Uint8Array(out.length * 2); o.set(out); out = o; }
+        out[pos++] = v;
+        if (pos - start === 256) { out[start] = 255; start = pos++; }
+    };
+    const put = c => { acc |= c << bits; bits += size; while (bits >= 8) { byte(acc & 255); acc >>>= 8; bits -= 8; } };
+    put(CLEAR);
+    let cur = px[0];
+    for (let i = 1; i < px.length; i++) {
+        const key = cur << 8 | px[i], hit = table[key];
+        if (hit) { cur = hit; continue; }
+        put(cur);
+        if (next < 4096) {
+            if (next === 1 << size) size++;
+            table[key] = next++;
+        } else { put(CLEAR); table.fill(0); size = 9; next = 258; }
+        cur = px[i];
+    }
+    put(cur);
+    if (next === 1 << size && size < 12) size++; // 読む側は最後の1つのあとにも表をふやす
+    put(END);
+    if (bits > 0) byte(acc & 255);
+    const len = pos - start - 1;
+    if (len > 0) { out[start] = len; out[pos++] = 0; } else out[start] = 0;
+    return out.subarray(0, pos);
 }
 
 // 画像（IndexedDB の中身）を、ファイルに入れられる文字の形にする
