@@ -2194,7 +2194,7 @@ function generateImagePreview() {
 // ===== GIF（動く画像）で保存 =====
 // できあがった配車表の画像の上に細い「道」を足し、そこを車が走る。表の字は動かさない。
 // 2コマ目からは道のところだけを入れるので、ファイルが軽い。
-const GIF_MAX_W = 2400, GIF_FRAMES = 40, GIF_DELAY = 10; // DELAY は 1/100 秒
+const GIF_MAX_W = 2400, GIF_FRAMES = 80, GIF_DELAY = 10; // DELAY は 1/100 秒。80コマ × 0.1秒 = 8秒で車が横切る
 let gifSource = null, gifBlob = null, gifUrl = null, gifJob = 0, gifName = '';
 
 function gifReset(canvas) {
