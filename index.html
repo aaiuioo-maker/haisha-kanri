@@ -2250,6 +2250,9 @@ function gifBoxes(target) {
     return { days: get('.day-container'), frames: get('#finalViewTitle, #totalMemoDisplay, .grand-total'), text: get('#finalViewHeader > div:last-child > span') };
 }
 
+// 動物とふってくるものを出す月。ほかの月は車だけ走る（出したい月の数字を足すと、下の飾りが出る）
+const GIF_MONTHS_ON = [1];
+
 // 月ごとの飾り。falls はふってくるもの、walker は手前を歩くもの、spot は1匹だけが立ち止まる場所にあるもの
 // act は立ち止まってすること（食べる・見る・おどろく）。上の空と車は、どの月も同じ
 const GIF_MONTHS = {
@@ -2273,12 +2276,11 @@ function gifTheme() {
     const date = (keys[0] || '').split('_')[0];
     gifName = `配車表_${date || 'GIF'}.gif`;
     const title = document.getElementById('finalViewTitle'), is = c => title && title.classList.contains(c);
-    const [, mm, dd] = date.split('-').map(Number);
-    let m = is('xmas-title') ? 12 : is('newyear-title') ? 1 : mm || new Date().getMonth() + 1;
-    if (m === 12 && !is('xmas-title') && dd > 25) m = 1; // クリスマスがすぎたら、冬の飾りにする
+    const [, mm] = date.split('-').map(Number);
+    const m = is('xmas-title') ? 12 : is('newyear-title') ? 1 : mm || new Date().getMonth() + 1;
     // クリスマスの日（12/23）だけは、前からあるサンタと雪だるまも走る
-    const cars = is('xmas-title') ? ['🚗', '🎅', '観光バス', '⛄', 'クリッパー'] : ['🚗', '観光バス', '🚕', '白い軽', '黄色いバス', 'クリッパー', '🚙'];
-    return { cars, sky: '#fff8e1', ...GIF_MONTHS[m], month: m, walkers: 4 };
+    const cars = is('xmas-title') ? ['🚗', '🎅', '観光バス', '⛄', 'クリッパー'] : ['🚗', '観光バス', '🚕', '白い軽', '黄色いバス', 'クリッパー'];
+    return { cars, sky: '#fff8e1', ...(GIF_MONTHS_ON.includes(m) ? { ...GIF_MONTHS[m], walkers: 4 } : { falls: [], walkers: 0 }), month: m };
 }
 
 // バスの色。body は車体、band は太い帯、line は細い線、n は窓の数（多いほど長い）
@@ -2443,17 +2445,17 @@ function gifDrawSpot(g, theme, x, y, s, left) {
 
 // 道の絵を1コマ描く。t は 0〜1 で、1 で最初の絵にもどる
 function gifDrawRoad(g, w, fullH, t, theme) {
-    const h = Math.round(fullH / GIF_GRASS); // 空と車の道の高さ。のこりは、手前の草の道
+    const h = theme.walkers ? Math.round(fullH / GIF_GRASS) : fullH; // 空と車の道の高さ。のこりは、手前の草の道
     g.fillStyle = theme.sky; g.fillRect(0, 0, w, h);
     const roadY = Math.round(h * 0.76);
     g.textAlign = 'center'; g.textBaseline = 'middle';
     const n = Math.max(6, Math.round(w / h));
     const fs = gifPetalSize(w);
-    for (let i = 0; i < n; i++) {
+    if (theme.falls.length) for (let i = 0; i < n; i++) {
         const p = (t * GIF_FALLS + (i * 0.618) % 1) % 1;
         gifDrawFall(g, theme.falls[i % theme.falls.length], (i + 0.5) * w / n + Math.sin((p + i * 0.3) * Math.PI * 2) * h * 0.15, p * (h + fs * 2) - fs, fs);
     }
-    const size = Math.round(h * (theme.cars.length > 6 ? 0.46 : 0.56)); // 車が多い日は、少し小さくする
+    const size = Math.round(h * (theme.cars.length > 5 ? 0.46 : 0.56)); // 車が多い日は、少し小さくする
     g.fillStyle = '#6b7280'; g.fillRect(0, roadY, w, h - roadY);
     g.fillStyle = '#ffffff';
     const dash = w / 24, lineH = Math.max(2, Math.round(h * 0.04)), lineY = Math.round(roadY + (h - roadY) * 0.5);
@@ -2473,6 +2475,7 @@ function gifDrawRoad(g, w, fullH, t, theme) {
         g.font = `${size}px sans-serif`; g.fillStyle = '#000';
         g.fillText(c, x, roadY - size * 0.32 - bob);
     });
+    if (!theme.walkers) return;
     // 動物は手前の草の道を歩く。2つ先の動物の所まで進むと、ひと回り
     g.fillStyle = theme.ground; g.fillRect(0, h, w, fullH - h);
     g.fillStyle = 'rgba(0, 60, 0, 0.18)'; g.fillRect(0, h, w, Math.max(2, Math.round(h * 0.03)));
@@ -2552,7 +2555,7 @@ async function gifMake(src, area, theme, onProgress, stopped) {
     await rest();
     const k = Math.min(1, GIF_MAX_W / src.width);
     const w = Math.round(src.width * k), bodyH = Math.round(src.height * k);
-    const roadH = Math.round(Math.max(48, Math.min(170, w * 0.06)) * GIF_GRASS);
+    const roadH = Math.round(Math.max(48, Math.min(170, w * 0.06)) * (theme.walkers ? GIF_GRASS : 1));
     const h = bodyH + roadH;
     const newCtx = (cw, ch) => { const c = document.createElement('canvas'); c.width = cw; c.height = ch; return c.getContext('2d', { willReadFrequently: true }); };
     const full = newCtx(w, h);
@@ -2563,7 +2566,7 @@ async function gifMake(src, area, theme, onProgress, stopped) {
     gifDrawRoad(road, w, roadH, 0, theme);
     full.drawImage(road.canvas, 0, 0);
     const first = full.getImageData(0, 0, w, h).data;
-    const petals = area && area.days.length ? gifPetals(area, w, h, roadH, k * 2, theme.falls) : null; // 画像は画面の2倍の大きさ
+    const petals = theme.falls.length && area && area.days.length ? gifPetals(area, w, h, roadH, k * 2, theme.falls) : null; // 画像は画面の2倍の大きさ
     let cur = petals ? petals.at(0) : null;
     // 道の色は、時間をずらした4コマからえらぶ（始めのコマにない色も入れる）
     const roads = new Uint8ClampedArray(w * roadH * 16);
