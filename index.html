@@ -2258,7 +2258,7 @@ function gifTheme() {
     gifName = `配車表_${date || 'GIF'}.gif`;
     const title = document.getElementById('finalViewTitle');
     if (title && title.classList.contains('xmas-title')) return { cars: ['🚗', '🎅', '観光バス', '⛄', 'クリッパー'], fall: '❄️', sky: '#e3f2fd' };
-    if (title && title.classList.contains('newyear-title')) return { cars: ['🚗', '観光バス', '🚕', 'クリッパー', '🚙', '🚌'], fall: '🌸', sky: '#fff8e1', scatter: true, sheep: 4 };
+    if (title && title.classList.contains('newyear-title')) return { cars: ['🚗', '観光バス', '🚕', 'クリッパー', '🚙', '🚌'], fall: '🌸', sky: '#fff8e1', scatter: true, sheep: 6 };
     const m = Number(date.split('-')[1]) || 0;
     const fall = m >= 3 && m <= 5 ? '🌸' : m >= 6 && m <= 8 ? '🌻' : m >= 9 && m <= 11 ? '🍁' : '❄️';
     return { cars: ['🚗', '観光バス', '🚕', 'クリッパー', '🚙', '🚌'], fall, sky: '#e3f2fd' };
@@ -2351,21 +2351,25 @@ function gifDrawRoad(g, w, fullH, t, theme) {
         g.font = `${size}px sans-serif`; g.fillStyle = '#000';
         g.fillText(c, x, roadY - size * 0.32 - bob);
     });
-    if (theme.sheep) { // ひつじは手前の草の道を、車よりゆっくり歩く（1つ先のひつじの所まで進むと、ひと回り）
+    if (theme.sheep) { // ひつじは手前の草の道を、車よりゆっくり歩く。2つ先のひつじの所まで進むと、ひと回り（2つなので、食べるひつじと食べないひつじが入れかわらない。数は偶数にする）
         g.fillStyle = '#a5d38a'; g.fillRect(0, h, w, fullH - h);
         g.fillStyle = '#7fb765'; g.fillRect(0, h, w, Math.max(2, Math.round(h * 0.03)));
         const ss = (fullH - h) * 1.1;
-        const foot = fullH - (fullH - h) * 0.08, place = (i, p) => (((i + 0.5 - p) / theme.sheep % 1) + 1) % 1 * (w + ss * 2) - ss;
-        // まん中あたりの1匹だけ、STOP で止まって草を食べ、GO から小走りして、BACK で元の間隔にもどる
-        const STOP = 0.15, GO = 0.5, BACK = 0.7, hungry = Math.floor(theme.sheep / 2);
+        const foot = fullH - (fullH - h) * 0.08, place = (i, p) => (((i + 0.5 - 2 * p) / theme.sheep % 1) + 1) % 1 * (w + ss * 2) - ss;
+        // 1匹おきに、stop で止まって草を食べ、go から小走りして、back で元の間隔にもどる（食べる時は少しずつずらす）
+        const meal = i => { if (i % 2 === 0) return null; const stop = [0.15, 0.25, 0.2][(i - 1) / 2 % 3]; return { stop, go: stop + 0.3, back: stop + 0.5 }; };
         const tuft = (tx, k) => { g.strokeStyle = '#4c8a35'; g.lineWidth = Math.max(1.5, ss * 0.05); g.lineCap = 'round'; for (const d of [-0.16, -0.08, 0, 0.08, 0.16]) { g.beginPath(); g.moveTo(tx + d * ss * 0.6, foot); g.lineTo(tx + d * ss, foot - ss * k * (0.3 - Math.abs(d) * 0.7)); g.stroke(); } };
-        for (const q of [0.07, 0.23, 0.71, 0.9]) tuft(w * q, 0.7);
-        const eaten = Math.max(0, Math.min(1, (t - STOP) / (GO - STOP))); // 食べた分だけ草が短くなる。あとでまたのびる
-        tuft(place(hungry, STOP) - ss * 0.56, 1 - 0.65 * (t > BACK ? 1 - (t - BACK) / (1 - BACK) : eaten));
+        for (const q of [0.07, 0.3, 0.62, 0.94]) tuft(w * q, 0.7);
         for (let i = 0; i < theme.sheep; i++) {
-            if (i !== hungry || t <= STOP || t >= BACK) { gifDrawSheep(g, place(i, t), foot, ss, t * 20); continue; }
-            if (t < GO) gifDrawSheep(g, place(i, STOP), foot, ss, 0, Math.min(1, (t - STOP) / 0.03, (GO - t) / 0.03), false, t * 40);
-            else { const u = (t - GO) / (BACK - GO); gifDrawSheep(g, place(i, STOP + (BACK - STOP) * u), foot, ss, u * 8, 0, true); }
+            const m = meal(i); if (!m) continue;
+            const eaten = Math.max(0, Math.min(1, (t - m.stop) / (m.go - m.stop))); // 食べた分だけ草が短くなる。あとでまたのびる
+            tuft(place(i, m.stop) - ss * 0.56, 1 - 0.65 * (t > m.back ? 1 - (t - m.back) / (1 - m.back) : eaten));
+        }
+        for (let i = 0; i < theme.sheep; i++) {
+            const m = meal(i);
+            if (!m || t <= m.stop || t >= m.back) { gifDrawSheep(g, place(i, t), foot, ss, t * 20); continue; }
+            if (t < m.go) gifDrawSheep(g, place(i, m.stop), foot, ss, 0, Math.min(1, (t - m.stop) / 0.03, (m.go - t) / 0.03), false, t * 40);
+            else { const u = (t - m.go) / (m.back - m.go); gifDrawSheep(g, place(i, m.stop + (m.back - m.stop) * u), foot, ss, u * 8, 0, true); }
         }
     }
 }
