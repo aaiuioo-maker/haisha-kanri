@@ -2196,6 +2196,7 @@ function generateImagePreview() {
 // お正月の日は、枠の外の白い所にも花びらが舞う。2コマ目からは変わった所だけを入れるので、ファイルが軽い。
 const GIF_MAX_W = 2400, GIF_FRAMES = 160, GIF_DELAY = 20; // DELAY は 1/100 秒。160コマ × 0.2秒 = 32秒でひと回り。車は同じならびが2組なので、そのあいだに半分だけ進む（横切るのは64秒）
 const GIF_FALLS = 2; // そのあいだに、花びらや雪がふる回数（1回は 32 ÷ 2 = 16秒）
+const GIF_TOP_SPACE = 24; // 車だけの月の、道と題の間（画像は画面の2倍の大きさなので、画面では半分）
 const GIF_GRASS = 1.5; // ひつじの草の道があるときは、上の絵の高さをこの倍にする
 const gifPetalSize = w => Math.round(Math.max(13, w * 0.012)); // 雪や花びらの大きさ（道の上も、表のまわりも同じ）
 let gifSource = null, gifArea = null, gifBlob = null, gifUrl = null, gifJob = 0, gifName = '';
@@ -2549,19 +2550,27 @@ function gifPetals(area, w, h, top, k, falls) {
     };
 }
 
+// 画像の上の白い所が、keep より広いとき、切ってよい高さ
+function gifBlankTop(src, keep) {
+    const rows = Math.min(src.height, 300), d = src.getContext('2d').getImageData(0, 0, src.width, rows).data;
+    let i = 0;
+    while (i < d.length && Math.abs(d[i] - d[0]) + Math.abs(d[i + 1] - d[1]) + Math.abs(d[i + 2] - d[2]) < 24) i += 4;
+    return Math.max(0, Math.floor(i / 4 / src.width) - keep);
+}
+
 async function gifMake(src, area, theme, onProgress, stopped) {
     // setTimeout は、画面が隠れていると1回が1秒くらいにのびるので使わない
     const rest = () => new Promise(r => { const c = new MessageChannel(); c.port1.onmessage = () => { c.port1.close(); r(); }; c.port2.postMessage(0); });
     await rest();
     const k = Math.min(1, GIF_MAX_W / src.width);
-    const w = Math.round(src.width * k), bodyH = Math.round(src.height * k);
+    const w = Math.round(src.width * k), cut = theme.walkers ? 0 : gifBlankTop(src, GIF_TOP_SPACE), bodyH = Math.round((src.height - cut) * k); // 車だけの月は、道と題の間をせまくする
     const roadH = Math.round(Math.max(48, Math.min(170, w * 0.06)) * (theme.walkers ? GIF_GRASS : 1));
     const h = bodyH + roadH;
     const newCtx = (cw, ch) => { const c = document.createElement('canvas'); c.width = cw; c.height = ch; return c.getContext('2d', { willReadFrequently: true }); };
     const full = newCtx(w, h);
     full.fillStyle = '#fff'; full.fillRect(0, 0, w, h);
     full.imageSmoothingQuality = 'high';
-    full.drawImage(src, 0, roadH, w, bodyH);
+    full.drawImage(src, 0, cut, src.width, src.height - cut, 0, roadH, w, bodyH);
     const road = newCtx(w, roadH);
     gifDrawRoad(road, w, roadH, 0, theme);
     full.drawImage(road.canvas, 0, 0);
