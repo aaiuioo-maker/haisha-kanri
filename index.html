@@ -2181,8 +2181,9 @@ function generateImagePreview() {
             h2cOpts.windowWidth = captureWidth;
         }
         html2canvas(target, h2cOpts).then(canvas => {
+            const boxes = gifBoxes(target);
             restoreLayout();
-            document.getElementById('loadingModal').style.display = 'none'; playSound('magic'); gifReset(canvas); document.getElementById('previewImg').src = canvas.toDataURL('image/png'); document.getElementById('imageModal').style.display = 'flex';
+            document.getElementById('loadingModal').style.display = 'none'; playSound('magic'); gifReset(canvas, boxes); document.getElementById('previewImg').src = canvas.toDataURL('image/png'); document.getElementById('imageModal').style.display = 'flex';
         }).catch(error => {
             console.error("html2canvas error:", error);
             restoreLayout();
@@ -2193,12 +2194,12 @@ function generateImagePreview() {
 
 // ===== GIF（動く画像）で保存 =====
 // できあがった配車表の画像の上に細い「道」を足し、そこを車が走る。表の字は動かさない。
-// 2コマ目からは道のところだけを入れるので、ファイルが軽い。
+// お正月の日は、枠の外の白い所にも花びらが舞う。2コマ目からは変わった所だけを入れるので、ファイルが軽い。
 const GIF_MAX_W = 2400, GIF_FRAMES = 80, GIF_DELAY = 10; // DELAY は 1/100 秒。80コマ × 0.1秒 = 8秒で車が横切る
-let gifSource = null, gifBlob = null, gifUrl = null, gifJob = 0, gifName = '';
+let gifSource = null, gifArea = null, gifBlob = null, gifUrl = null, gifJob = 0, gifName = '';
 
-function gifReset(canvas) {
-    gifJob++; gifSource = canvas; gifBlob = null;
+function gifReset(canvas, boxes) {
+    gifJob++; gifSource = canvas; gifArea = boxes || null; gifBlob = null;
     if (gifUrl) { URL.revokeObjectURL(gifUrl); gifUrl = null; }
     const b = document.getElementById('gifBtn');
     b.disabled = false; b.textContent = '🎞 GIF（動く画像）で保存';
@@ -2212,7 +2213,7 @@ async function gifButton() {
     const job = gifJob, b = document.getElementById('gifBtn');
     b.disabled = true; b.textContent = '⏳ GIF を作っています... 0%';
     try {
-        const blob = await gifMake(gifSource, gifTheme(), p => { if (job === gifJob) b.textContent = `⏳ GIF を作っています... ${p}%`; }, () => job !== gifJob);
+        const blob = await gifMake(gifSource, gifArea, gifTheme(), p => { if (job === gifJob) b.textContent = `⏳ GIF を作っています... ${p}%`; }, () => job !== gifJob);
         if (!blob || job !== gifJob) return; // 途中で閉じた
         gifBlob = blob; gifUrl = URL.createObjectURL(blob);
         document.getElementById('previewImg').src = gifUrl;
@@ -2239,6 +2240,14 @@ async function gifSave() {
     document.body.appendChild(a); a.click(); a.remove();
 }
 
+// 花びらをのせない所（枠の中と、右上の説明の字）の場所。画像の左上から数えた、画面の大きさでの数字
+function gifBoxes(target) {
+    const o = target.getBoundingClientRect();
+    const get = q => Array.from(target.querySelectorAll(q)).map(el => el.getBoundingClientRect()).filter(r => r.width && r.height)
+        .map(r => ({ x: r.left - o.left, y: r.top - o.top, w: r.width, h: r.height }));
+    return { days: get('.day-container'), frames: get('#finalViewTitle, #totalMemoDisplay, .grand-total'), text: get('#finalViewHeader > div:last-child > span') };
+}
+
 // 表示している日に合わせて、走るものと、ふってくるものを決める
 function gifTheme() {
     const keys = Array.from(document.querySelectorAll('.day-select-check:checked')).map(el => el.value).sort();
@@ -2246,7 +2255,7 @@ function gifTheme() {
     gifName = `配車表_${date || 'GIF'}.gif`;
     const title = document.getElementById('finalViewTitle');
     if (title && title.classList.contains('xmas-title')) return { cars: ['🚗', '🎅', '🚙', '🎁', '🚌', '⛄'], fall: '❄️', sky: '#e3f2fd' };
-    if (title && title.classList.contains('newyear-title')) return { cars: ['🚗', '🐑', '🚙', '🎍', '🚌', '🐑'], fall: '🌸', sky: '#fff8e1' };
+    if (title && title.classList.contains('newyear-title')) return { cars: ['🚗', '🐑', '🚙', '🎍', '🚌', '🐑'], fall: '🌸', sky: '#fff8e1', scatter: true };
     const m = Number(date.split('-')[1]) || 0;
     const fall = m >= 3 && m <= 5 ? '🌸' : m >= 6 && m <= 8 ? '🌻' : m >= 9 && m <= 11 ? '🍁' : '❄️';
     return { cars: ['🚗', '🚙', '🚌', '🚕', '🚐'], fall, sky: '#e3f2fd' };
@@ -2277,8 +2286,67 @@ function gifDrawRoad(g, w, h, t, theme) {
     });
 }
 
-async function gifMake(src, theme, onProgress, stopped) {
-    const rest = () => new Promise(r => setTimeout(r, 0));
+// 枠の外の白い所に舞う花びら。t は 0〜1 で、1 で最初の場所にもどる
+function gifPetals(area, w, h, top, k, petal) {
+    const sc = r => ({ x: r.x * k, y: r.y * k + top, w: r.w * k, h: r.h * k });
+    const days = area.days.map(sc), frames = area.frames.map(sc), text = area.text.map(sc);
+    const size = Math.round(Math.max(18, w * 0.018));
+    const left = Math.min(...days.map(r => r.x)), right = Math.max(...days.map(r => r.x + r.w));
+    const dayTop = Math.min(...days.map(r => r.y)), dayBottom = Math.max(...days.map(r => r.y + r.h));
+    const list = [];
+    // 左右のふち（上から下まで）、題のまわり、いちばん下の3か所に分けて散らす
+    const add = (n, x0, x1, y0, y1, seed) => {
+        for (let i = 0; i < n; i++) list.push({ x: x0 + (x1 - x0) * ((i + 0.5) / n), y0: y0 - size, y1: y1 + size, p: (i * 0.618 + seed) % 1, s: size * (0.75 + (i * 0.37 + seed) % 1 * 0.5), turn: i % 2 ? 1 : -1 });
+    };
+    const side = Math.max(5, Math.round((h - top) / (size * 7)));
+    add(side, left * 0.35, left * 0.65, top, h, 0.1);
+    add(side, right + (w - right) * 0.35, right + (w - right) * 0.65, top, h, 0.45);
+    add(18, left, right, top, dayTop, 0.2);
+    add(12, left, right, dayBottom, h, 0.7);
+    const holes = [...days, ...frames].map(r => [Math.floor(r.x) - 1, Math.floor(r.y) - 1, Math.ceil(r.x + r.w) + 1, Math.ceil(r.y + r.h) + 1]);
+    // 絵文字を回して描くのはおそいので、1回だけ絵にして使い回す
+    const S = Math.ceil(size * 1.25), stamp = document.createElement('canvas'); stamp.width = stamp.height = S * 2;
+    const sg = stamp.getContext('2d', { willReadFrequently: true });
+    sg.textAlign = 'center'; sg.textBaseline = 'middle'; sg.fillStyle = '#e57399'; sg.font = `${S}px sans-serif`; sg.fillText(petal, S, S);
+    // 大きな画像を何度も読むととてもおそいので、花びらは小さな別の絵に並べて描き、1回だけ読む
+    const half = S + 2, cell = half * 2, cols = 8;
+    const sheet = document.createElement('canvas'); sheet.width = cell * cols; sheet.height = cell * Math.ceil(list.length / cols);
+    const g = sheet.getContext('2d', { willReadFrequently: true });
+    return {
+        // その時の花びらの絵と、置く場所
+        at(t) {
+            g.clearRect(0, 0, sheet.width, sheet.height);
+            const spots = [];
+            for (const f of list) {
+                const p = (t + f.p) % 1, x = f.x + Math.sin((p + f.p) * Math.PI * 2) * f.s * 0.5, y = f.y0 + (f.y1 - f.y0) * p;
+                // 説明の字に近づくと、うすくなって消える
+                let alpha = 1;
+                for (const r of text) alpha = Math.min(alpha, Math.hypot(Math.max(r.x - x, 0, x - r.x - r.w), Math.max(r.y - y, 0, y - r.y - r.h)) / f.s - 0.8);
+                if (alpha <= 0.05) continue;
+                const n = spots.length, sx = n % cols * cell, sy = Math.floor(n / cols) * cell, ix = Math.floor(x), iy = Math.floor(y);
+                g.save(); g.globalAlpha = alpha; g.translate(sx + half + x - ix, sy + half + y - iy); g.rotate(f.turn * p * Math.PI * 2);
+                g.drawImage(stamp, -f.s, -f.s, f.s * 2, f.s * 2); g.restore();
+                const x0 = ix - half, y0 = iy - half;
+                spots.push({ sx, sy, x0, y0, xa: Math.max(0, x0), ya: Math.max(top, y0), xb: Math.min(w, x0 + cell), yb: Math.min(h, y0 + cell), near: holes.filter(r => r[0] < x0 + cell && r[2] > x0 && r[1] < y0 + cell && r[3] > y0) });
+            }
+            return { spots, data: g.getImageData(0, 0, sheet.width, sheet.height).data, width: sheet.width };
+        },
+        // 花びらを、色の番号の絵 idx に重ねる（枠の中にはのせない）
+        put(cur, idx, pal) {
+            const d = cur.data, c = pal.bytes;
+            for (const q of cur.spots) for (let y = q.ya; y < q.yb; y++) for (let x = q.xa; x < q.xb; x++) {
+                const i = ((q.sy + y - q.y0) * cur.width + q.sx + x - q.x0) * 4, al = d[i + 3];
+                if (al < 8 || q.near.some(r => x >= r[0] && x < r[2] && y >= r[1] && y < r[3])) continue;
+                const j = y * w + x, b = idx[j] * 3, m = al / 255;
+                idx[j] = pal.find(d[i] * m + c[b] * (1 - m) | 0, d[i + 1] * m + c[b + 1] * (1 - m) | 0, d[i + 2] * m + c[b + 2] * (1 - m) | 0);
+            }
+        }
+    };
+}
+
+async function gifMake(src, area, theme, onProgress, stopped) {
+    // setTimeout は、画面が隠れていると1回が1秒くらいにのびるので使わない
+    const rest = () => new Promise(r => { const c = new MessageChannel(); c.port1.onmessage = () => { c.port1.close(); r(); }; c.port2.postMessage(0); });
     await rest();
     const k = Math.min(1, GIF_MAX_W / src.width);
     const w = Math.round(src.width * k), bodyH = Math.round(src.height * k);
@@ -2293,29 +2361,56 @@ async function gifMake(src, theme, onProgress, stopped) {
     gifDrawRoad(road, w, roadH, 0, theme);
     full.drawImage(road.canvas, 0, 0);
     const first = full.getImageData(0, 0, w, h).data;
-    const pal = gifPalette([[first.subarray(w * roadH * 4), 128], [first.subarray(0, w * roadH * 4), 127]]);
+    const petals = theme.scatter && area && area.days.length ? gifPetals(area, w, h, roadH, k * 2, theme.fall) : null; // 画像は画面の2倍の大きさ
+    let cur = petals ? petals.at(0) : null;
+    const groups = [[first.subarray(w * roadH * 4), 128], [first.subarray(0, w * roadH * 4), petals ? 86 : 126]];
+    if (petals) { // 白い所に重なった花びらの色も入れる
+        const d = cur.data.slice();
+        for (let i = 0; i < d.length; i += 4) for (let n = 0; n < 3; n++) d[i + n] = d[i + n] * d[i + 3] / 255 + 255 - d[i + 3];
+        groups.push([d, 40]);
+    }
+    const pal = gifPalette(groups);
+    const CLEAR_COLOR = 255; // 前のコマのまま、という印（すきとおる色）
+    const plain = pal.map(first);  // 花びらのない絵（色の番号）
+    const now = plain.slice();     // 今見えている絵
+    if (petals) petals.put(cur, now, pal);
+    const next = petals ? now.slice() : null; // 次に見せる絵
 
     const parts = [];
     const u16 = v => [v & 255, v >> 8];
     parts.push(new Uint8Array([71, 73, 70, 56, 57, 97, ...u16(w), ...u16(h), 0xF7, 0, 0]), pal.bytes);
     parts.push(new Uint8Array([0x21, 0xFF, 11, ...Array.from('NETSCAPE2.0', c => c.charCodeAt(0)), 3, 1, 0, 0, 0])); // ずっとくり返す
+    let rested = performance.now();
     for (let f = 0; f < GIF_FRAMES; f++) {
-        let data = first, fh = h;
+        let px = now, fh = h;
         if (f > 0) {
+            // 花びらがなければ道だけ、あれば全体。変わった所だけに色を入れる
+            fh = petals ? h : roadH;
+            px = new Uint8Array(w * fh).fill(CLEAR_COLOR);
+            const update = (idx, x0, y0, rw, rh) => {
+                for (let y = 0, i = 0; y < rh; y++) for (let x = 0, j = (y0 + y) * w + x0; x < rw; x++, i++, j++) if (now[j] !== idx[i]) now[j] = px[j] = idx[i];
+            };
             gifDrawRoad(road, w, roadH, f / GIF_FRAMES, theme);
-            data = road.getImageData(0, 0, w, roadH).data; fh = roadH;
+            update(pal.map(road.getImageData(0, 0, w, roadH).data), 0, 0, w, roadH);
+            if (petals) {
+                const old = cur;
+                for (const q of old.spots) for (let y = q.ya; y < q.yb; y++) if (q.xb > q.xa) next.set(plain.subarray(y * w + q.xa, y * w + q.xb), y * w + q.xa);
+                cur = petals.at(f / GIF_FRAMES);
+                petals.put(cur, next, pal);
+                for (const q of [...old.spots, ...cur.spots]) for (let y = q.ya; y < q.yb; y++) for (let j = y * w + q.xa, e = y * w + q.xb; j < e; j++) if (now[j] !== next[j]) now[j] = px[j] = next[j];
+            }
         }
-        parts.push(new Uint8Array([0x21, 0xF9, 4, 4, ...u16(GIF_DELAY), 0, 0, 0x2C, 0, 0, 0, 0, ...u16(w), ...u16(fh), 0, 8]));
-        parts.push(gifLzw(pal.map(data)));
+        parts.push(new Uint8Array([0x21, 0xF9, 4, f ? 5 : 4, ...u16(GIF_DELAY), f ? CLEAR_COLOR : 0, 0, 0x2C, 0, 0, 0, 0, ...u16(w), ...u16(fh), 0, 8]));
+        parts.push(gifLzw(px));
         onProgress(Math.round((f + 1) / GIF_FRAMES * 100));
-        await rest();
+        if (performance.now() - rested > 60) { await rest(); rested = performance.now(); } // ときどき休んで、画面が固まらないようにする
         if (stopped()) return null;
     }
     parts.push(new Uint8Array([0x3B]));
     return new Blob(parts, { type: 'image/gif' });
 }
 
-// よく使われている色から 256 色をえらぶ。groups は [絵のデータ, えらぶ数] のならび
+// よく使われている色から 255 色をえらぶ（のこり1つは、すきとおる色に使う）。groups は [絵のデータ, えらぶ数] のならび
 function gifPalette(groups) {
     const colors = [[255, 255, 255]], used = new Set([32767]);
     const near = new Int16Array(32768).fill(-1); near[32767] = 0; // えらんだ色は、かならず自分の色になる
@@ -2328,22 +2423,23 @@ function gifPalette(groups) {
         for (const c of order.slice(0, max)) { used.add(c); near[c] = colors.length; colors.push([Math.round(R[c] / cnt[c]), Math.round(G[c] / cnt[c]), Math.round(B[c] / cnt[c])]); }
     }
     const bytes = new Uint8Array(768); colors.forEach((c, i) => bytes.set(c, i * 3));
+    const find = (r, g, b) => {
+        const c = bin(r, g, b);
+        if (near[c] < 0) {
+            let best = 1e9;
+            for (let n = 0; n < colors.length; n++) {
+                const p = colors[n], e = (p[0] - r) ** 2 * 3 + (p[1] - g) ** 2 * 6 + (p[2] - b) ** 2;
+                if (e < best) { best = e; near[c] = n; }
+            }
+        }
+        return near[c];
+    };
     const map = d => {
         const out = new Uint8Array(d.length / 4);
-        for (let i = 0, j = 0; i < d.length; i += 4, j++) {
-            const r = d[i], g = d[i + 1], b = d[i + 2], c = bin(r, g, b);
-            if (near[c] < 0) {
-                let best = 1e9;
-                for (let n = 0; n < colors.length; n++) {
-                    const p = colors[n], e = (p[0] - r) ** 2 * 3 + (p[1] - g) ** 2 * 6 + (p[2] - b) ** 2;
-                    if (e < best) { best = e; near[c] = n; }
-                }
-            }
-            out[j] = near[c];
-        }
+        for (let i = 0, j = 0; i < d.length; i += 4, j++) out[j] = find(d[i], d[i + 1], d[i + 2]);
         return out;
     };
-    return { bytes, map };
+    return { bytes, map, find };
 }
 
 // GIF の決まりのちぢめ方（LZW）。255 バイトずつに区切って返す
