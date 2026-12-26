@@ -2258,7 +2258,7 @@ function gifTheme() {
     gifName = `配車表_${date || 'GIF'}.gif`;
     const title = document.getElementById('finalViewTitle');
     if (title && title.classList.contains('xmas-title')) return { cars: ['🚗', '🎅', '観光バス', '⛄', 'クリッパー'], fall: '❄️', sky: '#e3f2fd' };
-    if (title && title.classList.contains('newyear-title')) return { cars: ['🚗', '観光バス', '🚕', 'クリッパー', '🚙', '🚌'], fall: '🌸', sky: '#fff8e1', scatter: true, sheep: 6 };
+    if (title && title.classList.contains('newyear-title')) return { cars: ['🚗', '観光バス', '🚕', 'クリッパー', '🚙', '🚌'], fall: '❄️', sky: '#fff8e1', scatter: true, sheep: 6 };
     const m = Number(date.split('-')[1]) || 0;
     const fall = m >= 3 && m <= 5 ? '🌸' : m >= 6 && m <= 8 ? '🌻' : m >= 9 && m <= 11 ? '🍁' : '❄️';
     return { cars: ['🚗', '観光バス', '🚕', 'クリッパー', '🚙', '🚌'], fall, sky: '#e3f2fd' };
@@ -2304,13 +2304,15 @@ function gifDrawClipper(g, x, y, s) {
 }
 
 // 歩くひつじの絵（左向き）。y は足の下。step が1ふえると、足の動きがひと回り
-// eat は 0〜1 で、1 だと頭を下げて草を食べる。run は小走り。chew は口の動き
-function gifDrawSheep(g, x, y, s, step, eat = 0, run = false, chew = 0) {
+// eat は 0〜1 で、1 だと頭を下げて草を食べる。run は小走り。chew は口の動き。lie は、足をたたんで目をとじて寝る
+function gifDrawSheep(g, x, y, s, step, eat = 0, run = false, chew = 0, lie = false) {
     const a = step * Math.PI * 2, up = Math.abs(Math.sin(a)) * s * (run ? 0.11 : 0.04), by = y - s * 0.5 - up;
     const ball = (c, dx, dy, r) => { g.fillStyle = c; g.beginPath(); g.arc(x + s * dx, by + s * dy, s * r, 0, Math.PI * 2); g.fill(); };
     const leg = (c, dx, ph) => { const f = Math.sin(a + ph); g.strokeStyle = c; g.lineWidth = s * 0.085; g.lineCap = 'round'; g.beginPath(); g.moveTo(x + s * dx, by + s * 0.15); g.lineTo(x + s * (dx + f * (run ? 0.2 : 0.12)), y - s * 0.04 - Math.max(0, Math.cos(a + ph)) * s * 0.07); g.stroke(); };
-    leg('#4a3a33', -0.15, Math.PI); leg('#4a3a33', 0.27, 0); // 向こうの足
-    leg('#6b554a', -0.23, 0); leg('#6b554a', 0.19, Math.PI); // 手前の足
+    if (!lie) {
+        leg('#4a3a33', -0.15, Math.PI); leg('#4a3a33', 0.27, 0); // 向こうの足
+        leg('#6b554a', -0.23, 0); leg('#6b554a', 0.19, Math.PI); // 手前の足
+    }
     const wool = [[-0.24, -0.08, 0.19], [-0.05, -0.17, 0.21], [0.17, -0.14, 0.2], [0.31, 0, 0.17], [0.16, 0.1, 0.19], [-0.08, 0.11, 0.2], [-0.26, 0.07, 0.16], [0.04, 0, 0.24]];
     wool.forEach(([dx, dy, r]) => ball('#a99fb5', dx, dy, r + 0.03)); // ふちどり
     wool.forEach(([dx, dy, r]) => ball('#ffffff', dx, dy, r));
@@ -2319,6 +2321,7 @@ function gifDrawSheep(g, x, y, s, step, eat = 0, run = false, chew = 0) {
     g.fillStyle = '#6b554a'; g.beginPath(); g.ellipse(x + s * (-0.44 + hx), by + s * (-0.1 + nod), s * 0.13, s * 0.17, 0.45, 0, Math.PI * 2); g.fill(); // 顔
     g.beginPath(); g.ellipse(x + s * (-0.3 + hx), by + s * (-0.14 + nod), s * 0.09, s * 0.045, 0.5, 0, Math.PI * 2); g.fill(); // 耳
     ball('#ffffff', -0.38 + hx, -0.26 + nod, 0.09); ball('#ffffff', -0.3 + hx, -0.27 + nod, 0.08); // 頭の毛
+    if (lie) { g.strokeStyle = '#ffffff'; g.lineWidth = Math.max(1, s * 0.03); g.beginPath(); g.arc(x + s * (-0.47 + hx), by + s * (-0.12 + nod), s * 0.04, 0.2, Math.PI - 0.2); g.stroke(); return; } // とじた目
     ball('#ffffff', -0.48 + hx, -0.12 + nod, 0.035); ball('#1b1b1b', -0.49 + hx, -0.12 + nod, 0.02); // 目
 }
 
@@ -2351,25 +2354,59 @@ function gifDrawRoad(g, w, fullH, t, theme) {
         g.font = `${size}px sans-serif`; g.fillStyle = '#000';
         g.fillText(c, x, roadY - size * 0.32 - bob);
     });
-    if (theme.sheep) { // ひつじは手前の草の道を、車よりゆっくり歩く。2つ先のひつじの所まで進むと、ひと回り（2つなので、食べるひつじと食べないひつじが入れかわらない。数は偶数にする）
+    if (theme.sheep) { // ひつじは手前の草の道を、車よりゆっくり歩く。2つ先のひつじの所まで進むと、ひと回り
         g.fillStyle = '#a5d38a'; g.fillRect(0, h, w, fullH - h);
         g.fillStyle = '#7fb765'; g.fillRect(0, h, w, Math.max(2, Math.round(h * 0.03)));
         const ss = (fullH - h) * 1.1;
         const foot = fullH - (fullH - h) * 0.08, place = (i, p) => (((i + 0.5 - 2 * p) / theme.sheep % 1) + 1) % 1 * (w + ss * 2) - ss;
-        // 1匹おきに、stop で止まって草を食べ、go から小走りして、back で元の間隔にもどる（食べる時は少しずつずらす）
-        const meal = i => { if (i % 2 === 0) return null; const stop = [0.15, 0.25, 0.2][(i - 1) / 2 % 3]; return { stop, go: stop + 0.3, back: stop + 0.5 }; };
+        // 草を食べるのは1匹だけ。ほかの5匹は、それぞれちがうことをする。stop で始めて、go で終わり、back のある時は小走りで元の間隔にもどる
+        const acts = [
+            { kind: '雪', stop: 0.6, go: 0.76, back: 0.92 },     // 背中につもった雪を、ぶるぶるっと落とす
+            { kind: 'おどる', stop: 0.15, go: 0.4, back: 0.6 },  // うしろ足で立って、おどる
+            { kind: 'はねる', stop: 0.3, go: 0.6 },              // ぴょんぴょんはねて進む
+            { kind: '草', stop: 0.25, go: 0.55, back: 0.75 },    // 草を食べる
+            { kind: 'ころがる', stop: 0.62, go: 0.87 },          // ころんころんと、ころがって進む
+            { kind: '寝る', stop: 0.08, go: 0.4, back: 0.6 }     // いねむりをして、あわてて追いつく
+        ];
         const tuft = (tx, k) => { g.strokeStyle = '#4c8a35'; g.lineWidth = Math.max(1.5, ss * 0.05); g.lineCap = 'round'; for (const d of [-0.16, -0.08, 0, 0.08, 0.16]) { g.beginPath(); g.moveTo(tx + d * ss * 0.6, foot); g.lineTo(tx + d * ss, foot - ss * k * (0.3 - Math.abs(d) * 0.7)); g.stroke(); } };
         for (const q of [0.07, 0.3, 0.62, 0.94]) tuft(w * q, 0.7);
+        const ease = (m, d) => Math.max(0, Math.min(1, (t - m.stop) / d, (m.go - t) / d)); // 始めと終わりを、なめらかにする
+        const turned = (px, py, rot, draw) => { g.save(); g.translate(px, py); g.rotate(rot); g.translate(-px, -py); draw(); g.restore(); };
+        const snow = (sx, sy, rx, ry) => { g.fillStyle = '#d9eefc'; g.strokeStyle = '#7fb4dc'; g.lineWidth = Math.max(1, ss * 0.03); g.beginPath(); g.ellipse(sx, sy, rx, ry, 0, 0, Math.PI * 2); g.fill(); g.stroke(); };
+        const grass = acts.find(m => m.kind === '草');
+        const eaten = Math.max(0, Math.min(1, (t - grass.stop) / (grass.go - grass.stop))); // 食べた分だけ草が短くなる。あとでまたのびる
+        tuft(place(acts.indexOf(grass), grass.stop) - ss * 0.56, 1 - 0.65 * (t > grass.back ? 1 - (t - grass.back) / (1 - grass.back) : eaten));
         for (let i = 0; i < theme.sheep; i++) {
-            const m = meal(i); if (!m) continue;
-            const eaten = Math.max(0, Math.min(1, (t - m.stop) / (m.go - m.stop))); // 食べた分だけ草が短くなる。あとでまたのびる
-            tuft(place(i, m.stop) - ss * 0.56, 1 - 0.65 * (t > m.back ? 1 - (t - m.back) / (1 - m.back) : eaten));
-        }
-        for (let i = 0; i < theme.sheep; i++) {
-            const m = meal(i);
-            if (!m || t <= m.stop || t >= m.back) { gifDrawSheep(g, place(i, t), foot, ss, t * 20); continue; }
-            if (t < m.go) gifDrawSheep(g, place(i, m.stop), foot, ss, 0, Math.min(1, (t - m.stop) / 0.03, (m.go - t) / 0.03), false, t * 40);
-            else { const u = (t - m.go) / (m.back - m.go); gifDrawSheep(g, place(i, m.stop + (m.back - m.stop) * u), foot, ss, u * 8, 0, true); }
+            const m = acts[i % acts.length], on = t > m.stop && t < m.go, u = (t - m.stop) / (m.go - m.stop);
+            if (m.back && t >= m.go && t < m.back) { // 小走り
+                const v = (t - m.go) / (m.back - m.go);
+                gifDrawSheep(g, place(i, m.stop + (m.back - m.stop) * v), foot, ss, v * 8, 0, true);
+                continue;
+            }
+            const x = place(i, on && m.back ? m.stop : t);
+            if (m.kind === '雪' && t > 0.3 && t < m.go) { // 歩くうちに、背中に雪がつもる
+                const pile = on ? Math.max(0, 1 - u * 1.6) : (t - 0.3) / (m.stop - 0.3), sx = x + (on ? Math.sin(t * 160 * 2.2) * ss * 0.07 : 0);
+                gifDrawSheep(g, sx, foot, ss, on ? 0 : t * 20);
+                if (pile > 0.05) snow(sx + ss * 0.04, foot - ss * (0.79 + pile * 0.04), ss * (0.12 + pile * 0.18), ss * (0.04 + pile * 0.13));
+                if (on) for (let q = 0; q < 8; q++) { // とびちる雪
+                    const f = (u * 2 + q * 0.37) % 1, d = (q % 2 ? 1 : -1) * (0.25 + f * (0.35 + q * 0.05));
+                    if (u < 0.85) snow(x + d * ss, foot - ss * (0.85 + Math.sin(f * Math.PI) * 0.3 - f * f * 0.8), ss * 0.05, ss * 0.05);
+                }
+            } else if (!on) gifDrawSheep(g, x, foot, ss, t * 20);
+            else if (m.kind === '草') gifDrawSheep(g, x, foot, ss, 0, ease(m, 0.03), false, t * 40);
+            else if (m.kind === 'おどる') turned(x + ss * 0.25, foot, ease(m, 0.03) * (0.85 + Math.sin(t * Math.PI * 2 * 20) * 0.22), () => gifDrawSheep(g, x, foot, ss, t * 20));
+            else if (m.kind === 'はねる') gifDrawSheep(g, x, foot - Math.abs(Math.sin(u * Math.PI * 6)) * ss * 0.5, ss, 0.25, 0, true);
+            else if (m.kind === 'ころがる') { const y = foot - ss * 0.15 * ease(m, 0.03); turned(x, y - ss * 0.46, -u * Math.PI * 4, () => gifDrawSheep(g, x, y + ss * 0.04 * ease(m, 0.03), ss, 0)); }
+            else { // 寝る
+                gifDrawSheep(g, x, foot + ss * 0.13 * ease(m, 0.02), ss, 0, 0.45 * ease(m, 0.03), false, t * 8, ease(m, 0.02) >= 1);
+                g.fillStyle = '#ffffff'; g.strokeStyle = '#1a237e'; g.lineWidth = ss * 0.09; g.lineJoin = 'round';
+                for (let q = 0; q < 3; q++) { // Z が上がっていく
+                    const f = (t * 10 + q / 3) % 1;
+                    if (ease(m, 0.04) < 1) continue;
+                    g.font = `bold ${Math.round(ss * (0.26 + f * 0.2))}px sans-serif`;
+                    for (const d of ['strokeText', 'fillText']) g[d]('Z', x - ss * (0.45 + f * 0.45), foot - ss * (0.75 + f * 0.65));
+                }
+            }
         }
     }
 }
