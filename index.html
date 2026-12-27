@@ -2200,7 +2200,7 @@ function generateImagePreview() {
 // ===== GIF（動く画像）で保存 =====
 // できあがった配車表の画像の上に細い「道」を足し、そこを車が走る。表の字は動かさない。
 // お正月の日は、枠の外の白い所にも花びらが舞う。2コマ目からは変わった所だけを入れるので、ファイルが軽い。
-const GIF_MAX_W = 2400, GIF_FRAMES = 160, GIF_DELAY = 20; // DELAY は 1/100 秒。160コマ × 0.2秒 = 32秒でひと回り。車は同じならびが2組なので、そのあいだに半分だけ進む（横切るのは64秒）
+const GIF_MAX_W = 2400, GIF_FRAMES = 400, GIF_DELAY = 8; // DELAY は 1/100 秒。400コマ × 0.08秒 = 32秒でひと回り。車は同じならびが2組なので、そのあいだに半分だけ進む（横切るのは64秒）
 const GIF_FALLS = 2; // そのあいだに、花びらや雪がふる回数（1回は 32 ÷ 2 = 16秒）
 const GIF_TOP_SPACE = 24; // 車だけの月の、道と題の間（画像は画面の2倍の大きさなので、画面では半分）
 const GIF_GRASS = 1.5; // ひつじの草の道があるときは、上の絵の高さをこの倍にする
@@ -2420,12 +2420,19 @@ function gifDrawWalker(g, theme, x, y, s, step, on = 0, run = false, chew = 0) {
 
 // ふってくるもの1つずつの、大きさ・1回りでふる回数・こさ。結晶の雪は大・中・小をまぜて、小さいほどうすく、ゆっくりにする
 function gifFlake(kind, i, size) {
-    // 1月の雪。3つに1つは、もう一段小さい雪。どちらも1回りで3回ふる（1回は 32 ÷ 3 = 約11秒）
-    if (kind === '❄️') return { s: size * (i % 3 === 1 ? 0.5 : 0.78), times: 3, a: 1 };
+    // 1月の雪。4つのうち2つが手前の大きい雪、1つが中くらい、1つが遠くの小さい雪。遠いほど小さく、うすく、ゆっくりにして遠近感を出す
+    // times は1回り（32秒）でふる回数（5回なら1回は約6秒）。sway は左右にゆれるはば（雪の大きさの何倍か）、waves は落ちるあいだにゆれる回数
+    if (kind === '❄️') {
+        const [q, times, a] = [[0.78, 5, 1], [0.5, 4, 0.85], [0.78, 5, 1], [0.32, 3, 0.65]][i % 4];
+        return { s: size * q, times, a, sway: 0.6 + i % 4 * 0.1, waves: 1 };
+    }
     if (kind !== '結晶') return { s: size, times: GIF_FALLS, a: 1 };
     const [q, times, a] = [[1, 5, 1], [0.42, 3, 0.55], [0.68, 4, 0.8], [0.36, 3, 0.45], [0.9, 5, 0.95], [0.5, 4, 0.6], [0.4, 3, 0.5]][i % 7];
     return { s: size * 1.6 * q, times, a };
 }
+
+// 左右のゆれ。p は落ちた分（0〜1）、q はゆれ始めのずれ。sway のないものは、plain のはばで1回だけゆれる
+const gifSway = (f, p, q, plain) => Math.sin((p * (f.waves || 1) + q) * Math.PI * 2) * (f.sway ? f.sway * f.s : plain);
 
 // ふってくるもの（真ん中が x, y）。豆と梅は絵文字がないので描く
 function gifDrawFall(g, c, x, y, size) {
@@ -2478,11 +2485,11 @@ function gifDrawRoad(g, w, fullH, t, theme) {
     g.textAlign = 'center'; g.textBaseline = 'middle';
     const n = Math.max(6, Math.round(w / h));
     const fs = gifPetalSize(w);
-    const many = theme.falls[0] === '結晶' ? n * 2 : theme.falls[0] === '❄️' ? Math.round(n * 1.5) : n; // 1月は、小さい雪の分だけ数をふやす
+    const many = theme.falls[0] === '結晶' ? n * 2 : theme.falls[0] === '❄️' ? n * 2 : n; // 1月は、小さい雪の分だけ数をふやす
     if (theme.falls.length) for (let i = 0; i < many; i++) {
         const c = theme.falls[i % theme.falls.length], f = gifFlake(c, i, fs), p = (t * f.times + (i * 0.618) % 1) % 1;
         g.globalAlpha = f.a;
-        gifDrawFall(g, c, (i + 0.5) * w / many + Math.sin((p + i * 0.3) * Math.PI * 2) * h * 0.15, p * (h + f.s * 2) - f.s, f.s);
+        gifDrawFall(g, c, (i + 0.5) * w / many + gifSway(f, p, i * 0.3, h * 0.15), p * (h + f.s * 2) - f.s, f.s);
         g.globalAlpha = 1;
     }
     const size = Math.round(h * (theme.cars.length > 5 ? 0.46 : 0.56)); // 車が多い日は、少し小さくする
@@ -2534,11 +2541,12 @@ function gifPetals(area, w, h, top, k, falls, cut) {
     const add = (n, x0, x1, y0, y1, seed) => {
         for (let i = 0; i < n; i++) {
             const f = gifFlake(falls[0], i, gifPetalSize(w)), shift = snow ? (i * 0.37 % 1 - 0.5) * 0.8 : 0; // 雪は、横の場所もばらばらにする
-            list.push({ x: x0 + (x1 - x0) * ((i + 0.5 + shift) / n), y0: y0 - f.s, y1: y1 + f.s, p: (i * 0.618 + seed) % 1, s: f.s, times: f.times, a: f.a, n: i, turn: falls[0] === '💧' ? 0 : i % 2 ? 1 : -1 }); // 雨つぶは回さない
+            const x = x0 + (x1 - x0) * ((i + 0.5 + shift) / n), edge = f.sway ? (f.sway + 1) * f.s : 0; // 大きくゆれる雪は、表の左右のはしから出ないようにする
+            list.push({ x: edge ? Math.max(x0 + edge, Math.min(x1 - edge, x)) : x, sway: f.sway, waves: f.waves, y0: y0 - f.s, y1: y1 + f.s, p: (i * 0.618 + seed) % 1, s: f.s, times: f.times, a: f.a, n: i, turn: falls[0] === '💧' ? 0 : i % 2 ? 1 : -1 }); // 雨つぶは回さない
         }
     };
-    add(snow ? 28 : jan ? 27 : 18, left, right, top, dayTop, 0.2);
-    add(snow || jan ? 18 : 12, left, right, dayBottom, h, 0.7);
+    add(snow ? 28 : jan ? 36 : 18, left, right, top, dayTop, 0.2);
+    add(snow ? 18 : jan ? 24 : 12, left, right, dayBottom, h, 0.7);
     const holes = [...days, ...frames].map(r => [Math.floor(r.x) - 1, Math.floor(r.y) - 1, Math.ceil(r.x + r.w) + 1, Math.ceil(r.y + r.h) + 1]);
     // 絵文字を回して描くのはおそいので、1回だけ絵にして使い回す
     const S = size, stamps = falls.map(c => {
@@ -2556,7 +2564,7 @@ function gifPetals(area, w, h, top, k, falls, cut) {
             g.clearRect(0, 0, sheet.width, sheet.height);
             const spots = [];
             for (const f of list) {
-                const p = (t * f.times + f.p) % 1, x = f.x + Math.sin((p + f.p) * Math.PI * 2) * f.s * 0.5, y = f.y0 + (f.y1 - f.y0) * p;
+                const p = (t * f.times + f.p) % 1, x = f.x + gifSway(f, p, f.p, f.s * 0.5), y = f.y0 + (f.y1 - f.y0) * p;
                 // 説明の字に近づくと、うすくなって消える
                 let alpha = 1; // このあと、もとのこさ（f.a）をかける
                 for (const r of text) alpha = Math.min(alpha, Math.hypot(Math.max(r.x - x, 0, x - r.x - r.w), Math.max(r.y - y, 0, y - r.y - r.h)) / f.s - 0.8);
