@@ -1878,7 +1878,7 @@ function toggleHighlight(key, rawMemberName, id, type, isChecked) {
     if (nameSpan) nameSpan.classList.toggle('hl-kakari', !!r.kakari);
     if (cakeSpan) cakeSpan.innerHTML = r.tan ? cakeIconSvg : "";
     if (saraSpan) saraSpan.innerHTML = r.sara ? '<span class="text-icon-sara"></span>' : "";
-    if (gasshoSpan) gasshoSpan.innerHTML = r.gassho ? gasshoIconSvg : "";
+    if (gasshoSpan) gasshoSpan.innerHTML = (h[key] && h[key].hasGassho && r.gassho) ? gasshoIconSvg : ""; // 「この日は合唱あり」の日だけ音符を出す（前に付けた「合」が残っていても出さない）
     if (tamaSpan) tamaSpan.innerHTML = r.tama ? tamaIconSvg : "";
     if (type === 'gassho') updateFinalView(); // 合唱の説明（右上）を出す・消すため
 }
