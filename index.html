@@ -510,11 +510,16 @@
 <!-- ===== ここまで キャラクターの自己紹介 ===== -->
 
 <div id="imageModal" class="modal-overlay">
-    <p id="previewMsg" style="color:white; margin-bottom:10px; font-size:0.9rem; font-weight:bold; text-align:center;">画像を長押しして保存</p>
+    <p id="previewMsg" style="color:white; margin-bottom:10px; font-size:0.9rem; font-weight:bold; text-align:center;">下のボタンか、画像を長押しして保存</p>
     <img id="previewImg" src="" style="max-width: 95%; max-height: 68%; border: 3px solid white;">
-    <button id="gifBtn" type="button" onclick="gifButton()" style="flex:none; margin-top:15px; width:90%; max-width:320px; background:#ff9500; color:white; border:none; border-radius:8px; padding:12px; font-weight:bold; font-size:0.95rem;">🎞 GIF（動く画像）で保存</button>
+    <div style="display:flex; gap:10px; width:92%; max-width:440px; margin-top:15px;">
+        <button id="pngBtn" type="button" onclick="pngSave()" style="flex:1; margin:0; background:#34c759; color:white; border:none; border-radius:8px; padding:12px 6px; font-weight:bold; font-size:0.9rem;">📥 画像を保存</button>
+        <button id="gifBtn" type="button" onclick="gifButton()" style="flex:1.4; margin:0; background:#ff9500; color:white; border:none; border-radius:8px; padding:12px 6px; font-weight:bold; font-size:0.9rem;">🎞 GIF（動く画像）で保存</button>
+    </div>
     <button class="prev-btn" onclick="closeModal('imageModal')" style="margin-top:15px; width: 100px; flex: none; padding: 8px;">とじる</button>
 </div>
+
+<div id="savedToast" role="status" aria-live="polite" style="display:none; position:fixed; left:50%; top:42%; transform:translate(-50%,-50%); z-index:10000; background:#fff; color:#1b7a34; border:3px solid #34c759; border-radius:14px; padding:16px 22px; font-weight:bold; font-size:1.1rem; text-align:center; white-space:nowrap; box-shadow:0 6px 24px rgba(0,0,0,0.4); pointer-events:none;"></div>
 
 <div id="loadingModal" class="modal-overlay" style="z-index: 3000;">
     <div class="modal-card" style="padding: 15px; width: auto; max-width: 80%;">
@@ -865,8 +870,8 @@ async function addGazou(ev) {
         await gazouTx('readwrite', st => st.add({ blob: f, name: f.name, time: Date.now() }));
     }
     ev.target.value = '';
-    if (files.length) playSound('click');
     renderGazou();
+    if (files.length) showSaved('画像を保存しました');
 }
 function openGazou(id, url, name, d) {
     playSound('click'); gazouOpenId = id;
@@ -2253,14 +2258,16 @@ const GIF_FALLS = 2; // そのあいだに、花びらや雪がふる回数（1�
 const GIF_TOP_SPACE = 24; // 車だけの月の、道と題の間（画像は画面の2倍の大きさなので、画面では半分）
 const GIF_GRASS = 1.5; // ひつじの草の道があるときは、上の絵の高さをこの倍にする
 const gifPetalSize = w => Math.round(Math.max(13, w * 0.012)); // 雪や花びらの大きさ（道の上も、表のまわりも同じ）
-let gifSource = null, gifArea = null, gifBlob = null, gifUrl = null, gifJob = 0, gifName = '';
+let gifSource = null, gifArea = null, gifBlob = null, gifUrl = null, gifJob = 0, gifName = '', pngBlob = null;
 
 function gifReset(canvas, boxes) {
-    gifJob++; gifSource = canvas; gifArea = boxes || null; gifBlob = null;
+    gifJob++; gifSource = canvas; gifArea = boxes || null; gifBlob = null; pngBlob = null;
+    // 押したときすぐ共有の画面を出せるように、先に PNG を作っておく
+    if (canvas) { const job = gifJob; canvas.toBlob(b => { if (job === gifJob) pngBlob = b; }, 'image/png'); }
     if (gifUrl) { URL.revokeObjectURL(gifUrl); gifUrl = null; }
     const b = document.getElementById('gifBtn');
     b.disabled = false; b.textContent = '🎞 GIF（動く画像）で保存';
-    document.getElementById('previewMsg').textContent = '画像を長押しして保存';
+    document.getElementById('previewMsg').textContent = '下のボタンか、画像を長押しして保存';
 }
 
 async function gifButton() {
@@ -2285,16 +2292,37 @@ async function gifButton() {
     }
 }
 
-// スマホは共有の画面（「画像を保存」や LINE）、パソコンはダウンロード
+// 「保存しました」を画面のまん中に少しのあいだ出す（ボタンを押さなくても消える）
+let savedToastTimer = 0;
+function showSaved(text) {
+    const t = document.getElementById('savedToast');
+    t.textContent = '✅ ' + text; t.style.display = 'block';
+    playSound('save');
+    clearTimeout(savedToastTimer); savedToastTimer = setTimeout(() => { t.style.display = 'none'; }, 2500);
+}
+
 async function gifSave() {
+    if (await saveImageFile(gifBlob, gifName)) showSaved('GIF を保存しました');
+}
+// 動かない画像（PNG）の保存。長押しの保存はページからは分からず「保存しました」を出せないので、ボタンを付けた
+async function pngSave() {
+    if (!pngBlob) return;
+    gifTheme(); // 名前を GIF とそろえる（配車表_日付）
+    if (await saveImageFile(pngBlob, gifName.replace(/\.gif$/, '.png'))) showSaved('画像を保存しました');
+}
+
+// スマホは共有の画面（「画像を保存」や LINE）、パソコンはダウンロード。途中でやめたら false
+async function saveImageFile(blob, name) {
     playSound('click');
-    const file = new File([gifBlob], gifName, { type: 'image/gif' });
+    const file = new File([blob], name, { type: blob.type });
     if (matchMedia('(pointer: coarse)').matches && navigator.canShare && navigator.canShare({ files: [file] })) {
-        try { await navigator.share({ files: [file] }); return; }
-        catch (e) { if (e.name === 'AbortError') return; }
+        try { await navigator.share({ files: [file] }); return true; }
+        catch (e) { if (e.name === 'AbortError') return false; }
     }
-    const a = document.createElement('a'); a.href = gifUrl; a.download = gifName;
-    document.body.appendChild(a); a.click(); a.remove();
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a'); a.href = url; a.download = name;
+    document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 10000);
+    return true;
 }
 
 // 花びらをのせない所（枠の中と、右上の説明の字）の場所。画像の左上から数えた、画面の大きさでの数字
